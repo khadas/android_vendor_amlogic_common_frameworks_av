@@ -22,12 +22,8 @@ cc_library_static {
 
     header_libs: [
         "libstagefright_foundation_headers",
+        "libstagefright_headers",
     ],
-
-    include_dirs: [
-        "frameworks/av/media/libstagefright/include",
-        "vendor/amlogic/common/frameworks/av/mediaextconfig/include",
-        "frameworks/av/media/libstagefright/foundation/include",
-    ],
+    export_include_dirs: ["include"],
 }
 

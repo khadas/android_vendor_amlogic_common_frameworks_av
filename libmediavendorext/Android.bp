@@ -52,6 +52,9 @@ cc_library_shared  {
         "libmedia_headers",
         "media_plugin_headers",
         "libstagefright_headers",
+        "media_ndk_headers",
+        "libaudioclient_headers",
+        "libammediaext-headers",
     ],
 
     export_header_lib_headers: [
@@ -61,13 +64,6 @@ cc_library_shared  {
 
     export_include_dirs: [
          "include",
-    ],
-
-    include_dirs: [
-         "frameworks/av/media/ndk/include",
-         "frameworks/av/media/libaudioclient/include",
-         /* TODO: remove this */
-         "hardware/amlogic/media/ammediaext",
     ],
 
     cflags: [
@@ -102,8 +98,14 @@ cc_library_static {
     ],
 
     header_libs: [
-        "media_plugin_headers",
+        "av-headers",
+        "libaudioclient_headers",
+        "libammediaext-headers",
+        "libmedia_headers",
         "libstagefright_headers",
+        "libstagefright_headers",
+        "media_ndk_headers",
+        "media_plugin_headers",
     ],
 
     export_header_lib_headers: [
@@ -113,18 +115,6 @@ cc_library_static {
 
     export_include_dirs: [
          "include",
-    ],
-
-    include_dirs: [
-        "frameworks/av/media/ndk/include",
-        "frameworks/av/media/libaudioclient/include",
-        "frameworks/native/include",
-        "hardware/amlogic/media/ammediaext",
-        "frameworks/av/media/libmedia/include",
-        "frameworks/av/media/libstagefright/xmlparser/include",
-        "frameworks/av/media/ndk/include",
-        "system/libhidl/transport/token/1.0/utils/include",
-        "frameworks/av/include",
     ],
 
     cflags: [
