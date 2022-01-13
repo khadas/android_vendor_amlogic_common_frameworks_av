@@ -140,7 +140,7 @@ const char*  AGetComponentRole(bool isEncoder, const char *mime) {
 
     static const size_t kNumMimeToRole =
         sizeof(kMimeToRole) / sizeof(kMimeToRole[0]);
-    ALOGI("AmAVUtils::getComponentRole isEncoder :%d kNumMimeToRole:%d \n",isEncoder,kNumMimeToRole);
+    ALOGI("AmAVUtils::getComponentRole isEncoder :%d kNumMimeToRole:%zu \n",isEncoder,kNumMimeToRole);
 
     size_t i;
     for (i = 0; i < kNumMimeToRole; ++i) {
