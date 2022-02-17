@@ -134,9 +134,17 @@ namespace android {
 		INVOKE_ID_GET_AM_TRACK_INFO = 11,
         INVOKE_ID_NETWORK_SET_WINDOWSIZE = 15,
         INVOKE_ID_SET_CLEARLASTFRAME = 16,
+        INVOKE_ID_SET_AUDIO_DECODE_ACTIVE = 32,
 		INVOKE_ID_USE_CUSTOMIZED_EXTRACTOR = 1001, // add for use costomized extractor
 		INVOKE_ID_GET_HDR_TYPE = 1002,             // add for get HDR TYPE
                 INVOKE_ID_SET_SOUND_TRACK = 1003,                 // add for set sound track ,refer to lmono,rmono,stereo, set only
+        INVOKE_ID__SCTE35_COMMAND_TYPE           = 7000,    //add for splice info
+        INVOKE_ID__SCTE35_SPLICE_NULL            = 7001,
+        INVOKE_ID__SCTE35_SPLICE_SCHEDULE        = 7002,
+        INVOKE_ID__SCTE35_SPLICE_INSERT          = 7003,
+        INVOKE_ID__SCTE35_SPLICE_TIME_SIGNAL              = 7004,
+        INVOKE_ID__SCTE35_SPLICE_BANDWIDTH_RESERVATION    = 7005,
+        INVOKE_ID__SCTE35_SPLICE_SPLICE_PRIVATE_COMMAND   = 7006,
 	};
     enum {
         // 3xx
