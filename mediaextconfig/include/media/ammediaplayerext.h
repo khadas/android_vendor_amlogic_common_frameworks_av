@@ -35,6 +35,7 @@ namespace android {
         MEDIA_BITRATE_CHANGE    = 204,
         MEDIA_GET_FIRST_PCR     = 205,
         MEDIA_SET_DATASOURCE    = 206,
+        MEDIA_FINGERPRINT_INFO  = 207,            //report fingerprint info
     };
     enum {
         MEDIA_RESUME                = 10,
