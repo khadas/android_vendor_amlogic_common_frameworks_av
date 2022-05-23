@@ -150,6 +150,7 @@ namespace android {
         INVOKE_ID_USE_CUSTOMIZED_EXTRACTOR = 1001, // add for use costomized extractor
         INVOKE_ID_GET_HDR_TYPE = 1002,             // add for get HDR TYPE
         INVOKE_ID_SET_SOUND_TRACK = 1003,                 // add for set sound track ,refer to lmono,rmono,stereo, set only
+        INVOKE_ID_GET_MEDIA_INFO = 2009, // get media info
 
         INVOKE_ID__PLAYER_SUB_OPEN               = 6000,         // add for open subtitle
         INVOKE_ID__PLAYER_SUB_CLOSE              = 6001,         // add for close subtitle
