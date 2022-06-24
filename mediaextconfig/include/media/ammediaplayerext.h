@@ -146,6 +146,7 @@ namespace android {
         INVOKE_ID_GET_AM_TRACK_INFO = 11,
         INVOKE_ID_NETWORK_SET_WINDOWSIZE = 15,
         INVOKE_ID_SET_CLEARLASTFRAME = 16,
+        INVOKE_ID_SET_EXT_TRACK_INFO = 31,
         INVOKE_ID_SET_AUDIO_DECODE_ACTIVE = 32,
         INVOKE_ID_USE_CUSTOMIZED_EXTRACTOR = 1001, // add for use costomized extractor
         INVOKE_ID_GET_HDR_TYPE = 1002,             // add for get HDR TYPE
