@@ -235,7 +235,7 @@ int AudioFadeBuf(AudioFade_t *pAudFade, void *rawBuf, unsigned int nSamples)
         if (pAudFade->mfadeFramesTotal == 0) {
             pAudFade->mCurrentVolume = pAudFade->mTargetVolume;
         } else if (pAudFade->mfadeFramesUsed < pAudFade->mfadeFramesTotal) {
-            // caculate next volume
+            // calculate next volume
             pAudFade->mCurrentVolume = fadeNext(pAudFade->mfadeMethod, pAudFade->mfadeFramesUsed,
                                                 pAudFade->mStartVolume, delta, pAudFade->mfadeFramesTotal - 1);
             pAudFade->mfadeFramesUsed++;
@@ -283,7 +283,7 @@ int AudioFadeBufferdelay(AudioFade_t *pAudFade, void *rawBuf, unsigned int nSamp
         if (pAudFade->mfadeFramesTotal == 0) {
             pAudFade->mCurrentVolume = pAudFade->mTargetVolume;
         } else if (pAudFade->mfadeFramesUsed < pAudFade->mfadeFramesTotal) {
-            // caculate next volume
+            // calculate next volume
             pAudFade->mCurrentVolume = fadeNext(pAudFade->mfadeMethod, pAudFade->mfadeFramesUsed,
                                                 pAudFade->mStartVolume, delta, pAudFade->mfadeFramesTotal - 1);
             pAudFade->mfadeFramesUsed++;
@@ -338,22 +338,22 @@ int AudioFadeSetDirection(AudioFade_t *pAudFade, fade_direction_e eFadeDirection
         return AUD_FADE_ERR;
     }
 
-    pAudFade->mfadeDirction = eFadeDirection;
+    pAudFade->mfadeDirection = eFadeDirection;
 
-    if (pAudFade->mfadeDirction == FADE_AUD_IN) {
+    if (pAudFade->mfadeDirection == FADE_AUD_IN) {
         pAudFade->mTargetVolume = 1 << 16;
         pAudFade->mStartVolume = 0;
         pAudFade->mCurrentVolume = 0;
-    } else if (pAudFade->mfadeDirction == FADE_AUD_OUT) {
+    } else if (pAudFade->mfadeDirection == FADE_AUD_OUT) {
         pAudFade->mTargetVolume = 0;
         pAudFade->mStartVolume = 1 << 16;
         pAudFade->mCurrentVolume = 1 << 16;
     } else {
-        ALOGE("%s,fade dirction is %d", __FUNCTION__, eFadeDirection);
+        ALOGE("%s,fade direction is %d", __FUNCTION__, eFadeDirection);
         return AUD_FADE_ERR;
     }
 
-    ALOGI("%s,fade dirction is %d", __FUNCTION__, eFadeDirection);
+    ALOGI("%s,fade direction is %d", __FUNCTION__, eFadeDirection);
     return AUD_FADE_OK;
 }
 
@@ -398,7 +398,7 @@ int AudioFadeProcessType1(AudioFade_t *pAudFade, void *pInput, unsigned int nSam
         return AUD_FADE_ERR;
     }
 
-    // do audio traisition
+    // do audio transition
     switch (pAudFade->mFadeState) {
     case AUD_FADE_OUT_START: {
         pAudFade->mTargetVolume = 0;

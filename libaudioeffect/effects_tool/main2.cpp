@@ -150,7 +150,7 @@ typedef enum {
     DTS_PARAM_LOUDNESS_CONTROL_IO_MODE_I32,
     /*UI interface*/
     VIRTUALX_PARAM_ENABLE,
-    VIRTUALX_PARAM_DIALOGCLARTY_MODE,
+    VIRTUALX_PARAM_DIALOGCLARITY_MODE,
     VIRTUALX_PARAM_SURROUND_MODE,
 }Virtualx_params;
 
@@ -227,7 +227,7 @@ Virtualx_param_t gVirtualxParam[] = {
     {{0, 4, 4}, DTS_PARAM_LOUDNESS_CONTROL_PRESET_I32, {0}},
     {{0, 4, 4}, DTS_PARAM_LOUDNESS_CONTROL_IO_MODE_I32,{0}},
     {{0, 4, 4}, VIRTUALX_PARAM_ENABLE, {1}},
-    {{0, 4, 4}, VIRTUALX_PARAM_DIALOGCLARTY_MODE, {1}},
+    {{0, 4, 4}, VIRTUALX_PARAM_DIALOGCLARITY_MODE, {1}},
     {{0, 4, 4}, VIRTUALX_PARAM_SURROUND_MODE, {1}},
 
 };
@@ -882,7 +882,7 @@ static int Virtualx_effect_func(AudioEffect* gAudioEffect, int gParamIndex, int 
             return 0;
         case DTS_PARAM_TBHDX_APP_SPKSIZE_I32:
             if (gParamValue < 40 || gParamValue > 600) {
-                LOG("app spksize = %d invaild\n",gParamValue);
+                LOG("app spksize = %d invalid\n",gParamValue);
                 return -1;
             }
             gVirtualxParam[gParamIndex].v = gParamValue;
@@ -891,7 +891,7 @@ static int Virtualx_effect_func(AudioEffect* gAudioEffect, int gParamIndex, int 
             return 0;
         case DTS_PARAM_TBHDX_APP_HPRATIO_F32:
             if (gParamScale < 0.0 || gParamScale > 1.0) {
-                LOG("app hpratio = %f invaild\n",gParamScale);
+                LOG("app hpratio = %f invalid\n",gParamScale);
                 return -1;
             }
             gVirtualxParam[gParamIndex].f = gParamScale;
@@ -900,16 +900,16 @@ static int Virtualx_effect_func(AudioEffect* gAudioEffect, int gParamIndex, int 
             return 0;
         case DTS_PARAM_TBHDX_APP_EXTBASS_F32:
             if (gParamScale < 0.0 || gParamScale > 1.0) {
-                LOG("app ettbass = %f invaild\n",gParamScale);
+                LOG("app extbass = %f invalid\n",gParamScale);
                 return -1;
             }
             gVirtualxParam[gParamIndex].f = gParamScale;
             gAudioEffect->setParameter(&gVirtualxParam[gParamIndex].param);
-            LOG("app ettbass is %f\n",gVirtualxParam[gParamIndex].f);
+            LOG("app extbass is %f\n",gVirtualxParam[gParamIndex].f);
             return 0;
         case DTS_PARAM_MBHL_APP_FRT_LOWCROSS_F32:
             if (gParamScale < 40 || gParamScale > 8000.0) {
-                LOG("app low freq = %f invaild\n",gParamScale);
+                LOG("app low freq = %f invalid\n",gParamScale);
                 return -1;
             }
              gVirtualxParam[gParamIndex].f = gParamScale;
@@ -919,7 +919,7 @@ static int Virtualx_effect_func(AudioEffect* gAudioEffect, int gParamIndex, int 
             return 0;
         case DTS_PARAM_MBHL_APP_FRT_MIDCROSS_F32:
             if (gParamScale < 40.0 || gParamScale > 8000.0) {
-                LOG("app mid freq = %f invaild\n",gParamScale);
+                LOG("app mid freq = %f invalid\n",gParamScale);
                 return -1;
             }
             gVirtualxParam[gParamIndex].f = gParamScale;
@@ -1117,7 +1117,7 @@ int main(int argc,char **argv)
                     printf("Virtualx Test failed\n");
 
             }
-            else if ((strncmp(line, "virtualx.vxlib1.tsx.hght_upmix_enable", 37)) == 0)
+            else if ((strncmp(line, "virtualx.vxlib1.tsx.height_upmix_enable", 37)) == 0)
             {
                 Stringptr = line;
                 Stringptr += 37;
@@ -1132,7 +1132,7 @@ int main(int argc,char **argv)
                     printf("Virtualx Test failed\n");
 
             }
-            else if ((strncmp(line, "virtualx.vxlib1.tsx.horiznt_effect_ctrl", 39)) == 0)
+            else if ((strncmp(line, "virtualx.vxlib1.tsx.horizon_effect_ctrl", 39)) == 0)
             {
                 Stringptr = line;
                 Stringptr += 39;
@@ -1371,7 +1371,7 @@ int main(int argc,char **argv)
                 Stringptr = line;
                 Stringptr += 25;
                 gParamScale = strtof(Stringptr, NULL);
-                //printf("set bysspass gain is %f\n",data.mbhl_bypassgain);
+                //printf("set bypass gain is %f\n",data.mbhl_bypassgain);
                 gParamIndex = 1;
                 ret = create_audio_effect(&gAudioEffect[EFFECT_VIRTUALX], name16[EFFECT_VIRTUALX], EFFECT_VIRTUALX);
                 if (ret < 0) {
@@ -1401,7 +1401,7 @@ int main(int argc,char **argv)
                 Stringptr = line;
                 Stringptr += 25;
                 gParamValue = strtol(Stringptr, NULL, 0);
-                //printf("volume step is %d\n",data.mbhl_volumesttep);
+                //printf("volume step is %d\n",data.mbhl_volumestep);
                 gParamIndex = 4;
                 ret = create_audio_effect(&gAudioEffect[EFFECT_VIRTUALX], name16[EFFECT_VIRTUALX], EFFECT_VIRTUALX);
                 if (ret < 0) {

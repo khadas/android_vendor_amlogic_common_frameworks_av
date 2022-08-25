@@ -27,7 +27,7 @@ LOCAL_C_INCLUDES := \
     vendor/amlogic/frameworks/av/libaudioeffect/Utility \
     system/core/libutils/include \
 
-LOCAL_SRC_FILES := ms12v2_dap_wapper.cpp
+LOCAL_SRC_FILES := ms12v2_dap_wrapper.cpp
 
 LOCAL_CFLAGS += -O2
 

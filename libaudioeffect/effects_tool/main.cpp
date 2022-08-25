@@ -106,7 +106,7 @@ typedef struct SRS_param_s {
 
 typedef enum {
     SRS_PARAM_MODE = 0,
-    SRS_PARAM_DIALOGCLARTY_MODE,
+    SRS_PARAM_DIALOGCLARITY_MODE,
     SRS_PARAM_SURROUND_MODE,
     SRS_PARAM_VOLUME_MODE,
     SRS_PARAM_ENABLE,
@@ -114,7 +114,7 @@ typedef enum {
     SRS_PARAM_TRUEBASS_SPKER_SIZE,
     SRS_PARAM_TRUEBASS_GAIN,
     SRS_PARAM_DIALOG_CLARITY_ENABLE,
-    SRS_PARAM_DIALOGCLARTY_GAIN,
+    SRS_PARAM_DIALOGCLARITY_GAIN,
     SRS_PARAM_DEFINITION_ENABLE,
     SRS_PARAM_DEFINITION_GAIN,
     SRS_PARAM_SURROUND_ENABLE,
@@ -126,7 +126,7 @@ typedef enum {
 
 SRS_param_t gSRSParam[] = {
     {{0, 4, 4}, SRS_PARAM_MODE, {0}},
-    {{0, 4, 4}, SRS_PARAM_DIALOGCLARTY_MODE, {0}},
+    {{0, 4, 4}, SRS_PARAM_DIALOGCLARITY_MODE, {0}},
     {{0, 4, 4}, SRS_PARAM_SURROUND_MODE, {0}},
     {{0, 4, 4}, SRS_PARAM_VOLUME_MODE, {0}},
     {{0, 4, 4}, SRS_PARAM_ENABLE, {1}},
@@ -134,7 +134,7 @@ SRS_param_t gSRSParam[] = {
     {{0, 4, 4}, SRS_PARAM_TRUEBASS_SPKER_SIZE, {0}},
     {{0, 4, 4}, SRS_PARAM_TRUEBASS_GAIN, {0}},
     {{0, 4, 4}, SRS_PARAM_DIALOG_CLARITY_ENABLE, {0}},
-    {{0, 4, 4}, SRS_PARAM_DIALOGCLARTY_GAIN, {0}},
+    {{0, 4, 4}, SRS_PARAM_DIALOGCLARITY_GAIN, {0}},
     {{0, 4, 4}, SRS_PARAM_DEFINITION_ENABLE, {0}},
     {{0, 4, 4}, SRS_PARAM_DEFINITION_GAIN, {0}},
     {{0, 4, 4}, SRS_PARAM_SURROUND_ENABLE, {0}},
@@ -250,7 +250,7 @@ Virtualx_param_t gVirtualxParam[] = {
     {{0, 4, 20}, DTS_PARAM_AEQ_BAND_type,{1}},
     {{0, 4, 4}, DTS_PARAM_CHANNEL_NUM, {1}},
     {{0, 4, 4}, VIRTUALX_PARAM_ENABLE, {1}},
-    {{0, 4, 4}, VIRTUALX_PARAM_DIALOGCLARTY_MODE, {1}},
+    {{0, 4, 4}, VIRTUALX_PARAM_DIALOGCLARITY_MODE, {1}},
     {{0, 4, 4}, VIRTUALX_PARAM_SURROUND_MODE, {1}},
     {{0, 4, 4}, AUDIO_DTS_PARAM_TYPE_NONE,{1}},
     {{0, 4, 32},AUDIO_DTS_PARAM_TYPE_TRU_SURROUND,{1}},
@@ -273,18 +273,18 @@ typedef struct TrebleBass_param_s {
 } TrebleBass_param_t;
 
 typedef enum {
-    TREBASS_PARAM_BASS_LEVEL = 0,
-    TREBASS_PARAM_TREBLE_LEVEL,
-    TREBASS_PARAM_ENABLE,
+    TREBLEBASS_PARAM_BASS_LEVEL = 0,
+    TREBLEBASS_PARAM_TREBLE_LEVEL,
+    TREBLEBASS_PARAM_ENABLE,
 } TrebleBass_params;
 
 TrebleBass_param_t gTrebleBassParam[] = {
-    {{0, 4, 4}, TREBASS_PARAM_BASS_LEVEL, {0}},
-    {{0, 4, 4}, TREBASS_PARAM_TREBLE_LEVEL, {0}},
-    {{0, 4, 4}, TREBASS_PARAM_ENABLE, {1}},
+    {{0, 4, 4}, TREBLEBASS_PARAM_BASS_LEVEL, {0}},
+    {{0, 4, 4}, TREBLEBASS_PARAM_TREBLE_LEVEL, {0}},
+    {{0, 4, 4}, TREBLEBASS_PARAM_ENABLE, {1}},
 };
 
-const char *TREBASSStatusstr[] = {"Disable", "Enable"};
+const char *TREBLEBASSStatusstr[] = {"Disable", "Enable"};
 
 //-------------HPEQ parameters--------------------------
 typedef struct HPEQ_param_s {
@@ -429,7 +429,7 @@ static int Balance_effect_func(AudioEffect* gAudioEffect, int gParamIndex, int g
     balance_gain blrg;
     String8 keyValuePairs = String8("");
     String8 mString = String8("");
-    char valuel[64] = {0};
+    char value[64] = {0};
     AudioParameter param = AudioParameter();
     audio_io_handle_t handle = AUDIO_IO_HANDLE_NONE;
     int32_t value = 0;
@@ -475,8 +475,8 @@ static int Balance_effect_func(AudioEffect* gAudioEffect, int gParamIndex, int g
            //right process
            blrg.left_gain = 1;
            blrg.right_gain = index1[value];
-           snprintf(valuel, 40, "%f %f", blrg.right_gain,blrg.left_gain);
-           param.add(String8("USB_GAIN_RIGHT"), String8(valuel));
+           snprintf(value, 40, "%f %f", blrg.right_gain,blrg.left_gain);
+           param.add(String8("USB_GAIN_RIGHT"), String8(value));
            keyValuePairs = param.toString();
            if (AudioSystem::setParameters(handle, keyValuePairs) != NO_ERROR) {
              LOG("setusbgain: Set gain failed\n");
@@ -487,8 +487,8 @@ static int Balance_effect_func(AudioEffect* gAudioEffect, int gParamIndex, int g
           //left process
            blrg.right_gain = 1;
            blrg.left_gain = index1[value];
-           snprintf(valuel, 40, "%f %f", blrg.left_gain,blrg.right_gain);
-           param.add(String8("USB_GAIN_LEFT"), String8(valuel));
+           snprintf(value, 40, "%f %f", blrg.left_gain,blrg.right_gain);
+           param.add(String8("USB_GAIN_LEFT"), String8(value));
            keyValuePairs = param.toString();
            if (AudioSystem::setParameters(handle, keyValuePairs) != NO_ERROR) {
              LOG("setusbgain: Set gain failed\n");
@@ -508,9 +508,9 @@ static int Balance_effect_func(AudioEffect* gAudioEffect, int gParamIndex, int g
            //right process
            blrg.left_gain = 1;
            blrg.right_gain = index1[value];
-           LOG("blrg.left_gain is %f riht gian is %f",blrg.left_gain,blrg.right_gain);
-           snprintf(valuel, 40, "%f %f", blrg.right_gain,blrg.left_gain);
-           param.add(String8("BT_GAIN_RIGHT"), String8(valuel));
+           LOG("blrg.left_gain is %f right gain is %f",blrg.left_gain,blrg.right_gain);
+           snprintf(value, 40, "%f %f", blrg.right_gain,blrg.left_gain);
+           param.add(String8("BT_GAIN_RIGHT"), String8(value));
            keyValuePairs = param.toString();
            if (AudioSystem::setParameters(handle, keyValuePairs) != NO_ERROR) {
              LOG("setbtgain: Set gain failed\n");
@@ -521,9 +521,9 @@ static int Balance_effect_func(AudioEffect* gAudioEffect, int gParamIndex, int g
           //left process
            blrg.right_gain = 1;
            blrg.left_gain = index1[value];
-           LOG("blrg.left_gain is %f riht gian is %f",blrg.left_gain,blrg.right_gain);
-           snprintf(valuel, 40, "%f %f", blrg.left_gain,blrg.right_gain);
-           param.add(String8("BT_GAIN_LEFT"), String8(valuel));
+           LOG("blrg.left_gain is %f right gain is %f",blrg.left_gain,blrg.right_gain);
+           snprintf(value, 40, "%f %f", blrg.left_gain,blrg.right_gain);
+           param.add(String8("BT_GAIN_LEFT"), String8(value));
            keyValuePairs = param.toString();
            if (AudioSystem::setParameters(handle, keyValuePairs) != NO_ERROR) {
              LOG("setbtgain: Set gain failed\n");
@@ -551,7 +551,7 @@ static int SRS_effect_func(AudioEffect* gAudioEffect, int gParamIndex, int gPara
         gAudioEffect->getParameter(&gSRSParam[gParamIndex].param);
         LOG("TruSurround: Mode is %d -> %s\n", gParamValue, SRSModestr[gSRSParam[gParamIndex].v]);
         return 0;
-    case SRS_PARAM_DIALOGCLARTY_MODE:
+    case SRS_PARAM_DIALOGCLARITY_MODE:
         gAudioEffect->getParameter(&gSRSParam[SRS_PARAM_DIALOG_CLARITY_ENABLE].param);
         if (gSRSParam[SRS_PARAM_DIALOG_CLARITY_ENABLE].v == 0) {
             LOG("TruSurround: Set Dialog Clarity Mode failed as Dialog Clarity is disabled\n");
@@ -643,7 +643,7 @@ static int SRS_effect_func(AudioEffect* gAudioEffect, int gParamIndex, int gPara
         gAudioEffect->getParameter(&gSRSParam[gParamIndex].param);
         LOG("TruSurround: Dialog Clarity is %d -> %s\n", gParamValue, SRSDialogClaritystr[gSRSParam[gParamIndex].v]);
         return 0;
-    case SRS_PARAM_DIALOGCLARTY_GAIN:
+    case SRS_PARAM_DIALOGCLARITY_GAIN:
         gAudioEffect->getParameter(&gSRSParam[SRS_PARAM_DIALOG_CLARITY_ENABLE].param);
         if (gSRSParam[SRS_PARAM_DIALOG_CLARITY_ENABLE].v == 0) {
             LOG("TruSurround: Set Dialog Clarity Gain failed as Dialog Clarity is disabled\n");
@@ -747,7 +747,7 @@ static int SRS_effect_func(AudioEffect* gAudioEffect, int gParamIndex, int gPara
 static int TrebleBass_effect_func(AudioEffect* gAudioEffect, int gParamIndex, int gParamValue)
 {
     switch (gParamIndex) {
-    case TREBASS_PARAM_BASS_LEVEL:
+    case TREBLEBASS_PARAM_BASS_LEVEL:
         if (gParamValue < 0 || gParamValue > 100) {
             LOG("TrebleBass: Bass gParamValue = %d invalid\n", gParamValue);
             return -1;
@@ -757,7 +757,7 @@ static int TrebleBass_effect_func(AudioEffect* gAudioEffect, int gParamIndex, in
         gAudioEffect->getParameter(&gTrebleBassParam[gParamIndex].param);
         LOG("TrebleBass: Bass is %d -> %d level\n", gParamValue, gTrebleBassParam[gParamIndex].v);
         return 0;
-    case TREBASS_PARAM_TREBLE_LEVEL:
+    case TREBLEBASS_PARAM_TREBLE_LEVEL:
         if (gParamValue < 0 || gParamValue > 100) {
             LOG("TrebleBass: Treble gParamValue = %d invalid\n", gParamValue);
             return -1;
@@ -767,7 +767,7 @@ static int TrebleBass_effect_func(AudioEffect* gAudioEffect, int gParamIndex, in
         gAudioEffect->getParameter(&gTrebleBassParam[gParamIndex].param);
         LOG("TrebleBass: Treble is %d -> %d level\n", gParamValue, gTrebleBassParam[gParamIndex].v);
         return 0;
-    case TREBASS_PARAM_ENABLE:
+    case TREBLEBASS_PARAM_ENABLE:
         if (gParamValue < 0 || gParamValue > 1) {
             LOG("TrebleBass: Status gParamValue = %d invalid\n", gParamValue);
             return -1;
@@ -775,7 +775,7 @@ static int TrebleBass_effect_func(AudioEffect* gAudioEffect, int gParamIndex, in
         gTrebleBassParam[gParamIndex].v = gParamValue;
         gAudioEffect->setParameter(&gTrebleBassParam[gParamIndex].param);
         gAudioEffect->getParameter(&gTrebleBassParam[gParamIndex].param);
-        LOG("TrebleBass: Status is %d -> %s\n", gParamValue, TREBASSStatusstr[gTrebleBassParam[gParamIndex].v]);
+        LOG("TrebleBass: Status is %d -> %s\n", gParamValue, TREBLEBASSStatusstr[gTrebleBassParam[gParamIndex].v]);
         return 0;
     default:
         LOG("TrebleBass: ParamIndex = %d invalid\n", gParamIndex);
@@ -1496,7 +1496,7 @@ static int Virtualx_effect_func(AudioEffect* gAudioEffect, int gParamIndex, int 
             return 0;
         case DTS_PARAM_TBHDX_APP_SPKSIZE_I32:
             if (gParamValue < 40 || gParamValue > 600) {
-                LOG("app spksize = %d invaild\n",gParamValue);
+                LOG("app spksize = %d invalid\n",gParamValue);
                 return -1;
             }
             gVirtualxParam[gParamIndex].v = gParamValue;
@@ -1506,7 +1506,7 @@ static int Virtualx_effect_func(AudioEffect* gAudioEffect, int gParamIndex, int 
             return 0;
         case DTS_PARAM_TBHDX_APP_HPRATIO_F32:
             if (gParamScale < 0.0 || gParamScale > 1.0) {
-                LOG("app hpratio = %f invaild\n",gParamScale);
+                LOG("app hpratio = %f invalid\n",gParamScale);
                 return -1;
             }
             gVirtualxParam[gParamIndex].f = gParamScale;
@@ -1516,17 +1516,17 @@ static int Virtualx_effect_func(AudioEffect* gAudioEffect, int gParamIndex, int 
             return 0;
         case DTS_PARAM_TBHDX_APP_EXTBASS_F32:
             if (gParamScale < 0.0 || gParamScale > 1.0) {
-                LOG("app ettbass = %f invaild\n",gParamScale);
+                LOG("app extbass = %f invalid\n",gParamScale);
                 return -1;
             }
             gVirtualxParam[gParamIndex].f = gParamScale;
             gAudioEffect->setParameter(&gVirtualxParam[gParamIndex].param);
-            LOG("app ettbass is %f, 16bit normalized data ----> 0x%08X\n",
+            LOG("app extbass is %f, 16bit normalized data ----> 0x%08X\n",
                 gVirtualxParam[gParamIndex].f, FLOAT2INT(gVirtualxParam[gParamIndex].f));
             return 0;
         case DTS_PARAM_MBHL_APP_FRT_LOWCROSS_F32:
             if (gParamScale < 40 || gParamScale > 8000.0) {
-                LOG("app low freq = %f invaild\n",gParamScale);
+                LOG("app low freq = %f invalid\n",gParamScale);
                 return -1;
             }
              gVirtualxParam[gParamIndex].f = gParamScale;
@@ -1537,7 +1537,7 @@ static int Virtualx_effect_func(AudioEffect* gAudioEffect, int gParamIndex, int 
             return 0;
         case DTS_PARAM_MBHL_APP_FRT_MIDCROSS_F32:
             if (gParamScale < 40.0 || gParamScale > 8000.0) {
-                LOG("app mid freq = %f invaild\n",gParamScale);
+                LOG("app mid freq = %f invalid\n",gParamScale);
                 return -1;
             }
             gVirtualxParam[gParamIndex].f = gParamScale;
@@ -1615,7 +1615,7 @@ static int Virtualx_effect_func(AudioEffect* gAudioEffect, int gParamIndex, int 
             }
             gVirtualxParam[gParamIndex].v = gParamValue;
             gAudioEffect->setParameter(&gVirtualxParam[gParamIndex].param);
-            LOG("aeq diacard is %d",gVirtualxParam[gParamIndex].v);
+            LOG("aeq discard is %d",gVirtualxParam[gParamIndex].v);
             return 0;
         case DTS_PARAM_AEQ_INPUT_GAIN_I16:
             if (gParamScale < 0 || gParamScale > 1.0) {
@@ -1957,7 +1957,7 @@ int GetIntData (int *data)
     int status = scanf("%d", data);
     if (status == 0) {
         scanf("%*s");
-        LOG("Erorr input! Pls Retry!\n");
+        LOG("Error input! Pls Retry!\n");
         return -1;
     }
     return 0;
@@ -1968,7 +1968,7 @@ int GetFloatData (float *data)
     int status = scanf("%f", data);
     if (status == 0) {
         scanf("%*s");
-        LOG("Erorr input! Pls Retry!\n");
+        LOG("Error input! Pls Retry!\n");
         return -1;
     }
     return 0;
@@ -2021,9 +2021,9 @@ void PrintHelp(int gEffectIndex, char *name)
         LOG("ParamScale: 0.0 ~ 1.0\n");
         LOG("ParamIndex: 14 -> InputGain\n");
         LOG("ParamScale: 0.0 ~ 1.0\n");
-        LOG("ParamIndex: 15 -> OuputGain\n");
+        LOG("ParamIndex: 15 -> OutputGain\n");
         LOG("ParamScale: 0.0 ~ 1.0\n");
-        LOG("ParamIndex: 16 -> OuputGainCompensation\n");
+        LOG("ParamIndex: 16 -> OutputGainCompensation\n");
         LOG("ParamScale: -20.0dB ~ 20.0dB\n");
         LOG("****************************************************************************\n\n");
     } else if (gEffectIndex == EFFECT_TREBLEBASS) {
@@ -2067,7 +2067,7 @@ void PrintHelp(int gEffectIndex, char *name)
         LOG("****************************************************************************\n\n");
     } else if (gEffectIndex == EFFECT_GEQ) {
         LOG("*********************************GEQ****************************************\n");
-        LOG("Amlgoic GEQ EffectIndex: %d\n", (int)EFFECT_GEQ);
+        LOG("Amlogic GEQ EffectIndex: %d\n", (int)EFFECT_GEQ);
         LOG("Usage: %s %d <ParamIndex> <ParamValue/ParamScale/gParamBand>\n", name, (int)EFFECT_GEQ);
         LOG("ParamIndex: 0 -> Enable\n");
         LOG("ParamValue: 0 -> Disable   1 -> Enable\n");
@@ -2233,7 +2233,7 @@ void PrintHelp(int gEffectIndex, char *name)
         LOG("ParamIndex: %d -> Loudness Control Target Loudness\n", (int)DTS_PARAM_LOUDNESS_CONTROL_TARGET_LOUDNESS_I32);
         LOG("ParamValue: -40 ~ 0\n");
         LOG("ParamIndex: %d -> Loudness Control Preset\n", (int)DTS_PARAM_LOUDNESS_CONTROL_PRESET_I32);
-        LOG("ParamValue: 0 -> light 1 -> mid 2 -> Aggresive \n");
+        LOG("ParamValue: 0 -> light 1 -> mid 2 -> Aggressive \n");
         LOG("ParamIndex: %d -> Loudness Control Mode\n", (int)DTS_PARAM_LOUDNESS_CONTROL_IO_MODE_I32);
         LOG("ParamValue: 0 ~ 4 \n");
         LOG("****************************************************************************\n\n");
@@ -2324,7 +2324,7 @@ int main(int argc,char **argv)
     case EFFECT_SRS:
         //------------get TruSurround parameters-----------------------------------
         if (gParamIndex == SRS_PARAM_TRUEBASS_GAIN
-            || gParamIndex == SRS_PARAM_DIALOGCLARTY_GAIN
+            || gParamIndex == SRS_PARAM_DIALOGCLARITY_GAIN
             || gParamIndex == SRS_PARAM_DEFINITION_GAIN
             || (gParamIndex >= SRS_PARAM_SURROUND_GAIN
             && gParamIndex <= SRS_PARAM_OUTPUT_GAIN_COMP)) {
@@ -2563,7 +2563,7 @@ Retry_input:
         case EFFECT_SRS:
             //------------get TruSurround parameters-----------------------------------
             if (gParamIndex == SRS_PARAM_TRUEBASS_GAIN
-                || gParamIndex == SRS_PARAM_DIALOGCLARTY_GAIN
+                || gParamIndex == SRS_PARAM_DIALOGCLARITY_GAIN
                 || gParamIndex == SRS_PARAM_DEFINITION_GAIN
                 || (gParamIndex >= SRS_PARAM_SURROUND_GAIN
                 && gParamIndex <= SRS_PARAM_OUTPUT_GAIN_COMP)) {

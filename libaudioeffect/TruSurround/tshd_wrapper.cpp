@@ -80,15 +80,16 @@ typedef enum {
 
 typedef enum {
     SRS_PARAM_MODE = 0,
-    SRS_PARAM_DIALOGCLARTY_MODE,
+    SRS_PARAM_DIALOG_CLARITY_MODE,
     SRS_PARAM_SURROUND_MODE,
     SRS_PARAM_VOLUME_MODE,
     SRS_PARAM_ENABLE,
     SRS_PARAM_TRUEBASS_ENABLE,
+    SRS_PARAM_TRUEBASS_MODE,
     SRS_PARAM_TRUEBASS_SPKER_SIZE,
     SRS_PARAM_TRUEBASS_GAIN,
     SRS_PARAM_DIALOG_CLARITY_ENABLE,
-    SRS_PARAM_DIALOGCLARTY_GAIN,
+    SRS_PARAM_DIALOG_CLARITY_GAIN,
     SRS_PARAM_DEFINITION_ENABLE,
     SRS_PARAM_DEFINITION_GAIN,
     SRS_PARAM_SURROUND_ENABLE,
@@ -96,6 +97,7 @@ typedef enum {
     SRS_PARAM_INPUT_GAIN,
     SRS_PARAM_OUTPUT_GAIN,
     SRS_PARAM_OUTPUT_GAIN_COMP,
+    SRS_PARAM_OUTPUT_GAIN_BYPASS
 } SRSparams;
 
 typedef struct SRSapi_s {
@@ -720,7 +722,7 @@ int SRS_getParameter(SRSContext *pContext, void *pParam, size_t *pValueSize, voi
         *(uint32_t *) pValue = value;
         ALOGD("%s: Get Mode -> %s", __FUNCTION__, SRSModestr[value]);
         break;
-    case SRS_PARAM_DIALOGCLARTY_MODE:
+    case SRS_PARAM_DIALOG_CLARITY_MODE:
         if (*pValueSize < sizeof(uint32_t)) {
             *pValueSize = 0;
             return -EINVAL;
@@ -837,7 +839,7 @@ int SRS_getParameter(SRSContext *pContext, void *pParam, size_t *pValueSize, voi
         *(uint32_t *) pValue = value;
         ALOGD("%s: Get Dialog Clarity -> %s", __FUNCTION__, SRSDialogClaritystr[value]);
         break;
-    case SRS_PARAM_DIALOGCLARTY_GAIN:
+    case SRS_PARAM_DIALOG_CLARITY_GAIN:
         if (*pValueSize < sizeof(float)) {
             *pValueSize = 0;
             return -EINVAL;
@@ -979,7 +981,7 @@ int SRS_setParameter(SRSContext *pContext, void *pParam, void *pValue)
         data->sound_mode = value;
         ALOGD("%s: Set Mode -> %s", __FUNCTION__, SRSModestr[value]);
         break;
-    case SRS_PARAM_DIALOGCLARTY_MODE:
+    case SRS_PARAM_DIALOG_CLARITY_MODE:
         if (!pContext->gSRSLibHandler) {
             return 0;
         }
@@ -1117,7 +1119,7 @@ int SRS_setParameter(SRSContext *pContext, void *pParam, void *pValue)
 
         ALOGD("%s: Set Dialog Clarity -> %s", __FUNCTION__, SRSDialogClaritystr[value]);
         break;
-     case SRS_PARAM_DIALOGCLARTY_GAIN:
+     case SRS_PARAM_DIALOG_CLARITY_GAIN:
         if (!pContext->gSRSLibHandler) {
             return 0;
         }
@@ -1423,14 +1425,14 @@ int SRSLib_Create(const effect_uuid_t *uuid, int32_t sessionId __unused, int32_t
     memset(pContext, 0, sizeof(SRSContext));
 
     if (SRS_load_ini_file(pContext) < 0) {
-        ALOGE("%s: Load INI File faied, use default param", __FUNCTION__);
+        ALOGE("%s: Load INI File failed, use default param", __FUNCTION__);
         pContext->gSRSdata.enable = 1;
         memcpy(pContext->gSRSdata.DC_usr_cfg, DC_default_usr_cfg, sizeof(pContext->gSRSdata.DC_usr_cfg));
         memcpy(pContext->gSRSdata.TS_usr_cfg, TS_default_usr_cfg, sizeof(pContext->gSRSdata.TS_usr_cfg));
     }
 
     if (SRS_load_lib(pContext) < 0) {
-        ALOGE("%s: Load Library File faied", __FUNCTION__);
+        ALOGE("%s: Load Library File failed", __FUNCTION__);
     }
 
     pContext->itfe = &SRSInterface;

@@ -191,7 +191,7 @@ int Balance_parse_level(BalanceContext *pContext, int num, const char *buffer)
             return -1;
         }
         data->usr_cfg.level[i] = db_to_ampl(atof(Rch));
-        //ALOGD("%s: Leve[%d] = %s -> %f", __FUNCTION__, i, Rch, data->usr_cfg.level[i]);
+        //ALOGD("%s: Level[%d] = %s -> %f", __FUNCTION__, i, Rch, data->usr_cfg.level[i]);
     }
 
     return 0;
@@ -341,7 +341,7 @@ int Balance_getParameter(BalanceContext *pContext, void *pParam, size_t *pValueS
         pTmp = (float *)pValue;
         for (int i = 0; i < data->usr_cfg.num ; i++) {
             *pTmp++ = data->usr_cfg.level[i];
-            //ALOGE(" Leve[%f]",data->usr_cfg.level[i]);
+            //ALOGE(" Level[%f]",data->usr_cfg.level[i]);
          }
         break;
     default:
@@ -558,7 +558,7 @@ int BalanceLib_Create(const effect_uuid_t *uuid, int32_t sessionId __unused, int
     }
     memset(pContext, 0, sizeof(BalanceContext));
     if (Balance_load_ini_file(pContext) < 0) {
-        ALOGE("%s: Load INI File faied, use default param", __FUNCTION__);
+        ALOGE("%s: Load INI File failed, use default param", __FUNCTION__);
         pContext->gBalancedata.enable = 1;
         pContext->gBalancedata.usr_cfg.num = sizeof(default_level)/sizeof(float);
         pContext->gBalancedata.usr_cfg.level = (float *)calloc(pContext->gBalancedata.usr_cfg.num, sizeof(float));

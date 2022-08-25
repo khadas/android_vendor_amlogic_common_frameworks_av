@@ -323,7 +323,7 @@ int Virtualsurround_getParameter(VirtualsurroundContext*pContext, void *pParam, 
             return -EINVAL;
         }
         *(int*)pValue = tbcfg->effectlevel;
-        ALOGD("%s: Get effctlevel -> %d ", __FUNCTION__, tbcfg->effectlevel);
+        ALOGD("%s: Get effectlevel -> %d ", __FUNCTION__, tbcfg->effectlevel);
         break;
     default:
         ALOGE("%s: unknown param %d", __FUNCTION__, param);
@@ -502,7 +502,7 @@ int VirtualsurroundLib_Create(const effect_uuid_t * uuid, int32_t sessionId __un
     }
     memset(pContext, 0, sizeof(VirtualsurroundContext));
     if (Virtualsurround_load_ini_file(pContext) < 0) {
-        ALOGE("%s: Load INI File faied, use default param", __FUNCTION__);
+        ALOGE("%s: Load INI File failed, use default param", __FUNCTION__);
         pContext->gVirtualsurrounddata.tbcfg.enable = 0;
     }
     pContext->itfe = &VirtualsurroundInterface;

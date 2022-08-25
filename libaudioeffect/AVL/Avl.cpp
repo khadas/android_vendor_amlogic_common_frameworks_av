@@ -281,7 +281,7 @@ int Avl_init(AvlContext *pContext)
         SetAmlAGC(data->agc, data->tbcfg.peak_level, data->tbcfg.dynamic_threshold,
             data->tbcfg.noise_threshold, data->tbcfg.response_time, data->tbcfg.release_time);
 
-        ALOGI("Avl_init! peak_level = %fdB, dynamic_theshold = %fdB, noise_threshold = %fdB\n",
+        ALOGI("Avl_init! peak_level = %fdB, dynamic_threshold = %fdB, noise_threshold = %fdB\n",
             data->tbcfg.peak_level, data->tbcfg.dynamic_threshold, data->tbcfg.noise_threshold);
     } else {
         ALOGE("%s, AGC is exist\n", __FUNCTION__);
@@ -450,7 +450,7 @@ int Avl_getParameter(AvlContext*pContext, void *pParam, size_t *pValueSize, void
         }
         value = data->soure_id;
         *(int32_t *) pValue = value;
-        ALOGD("%s: Get aource_id -> %d", __FUNCTION__, value);
+        ALOGD("%s: Get source_id -> %d", __FUNCTION__, value);
         break;
     default:
         ALOGE("%s: unknown param %d", __FUNCTION__, param);
@@ -631,7 +631,7 @@ int AvlLib_Create(const effect_uuid_t * uuid, int32_t sessionId __unused, int32_
     }
     memset(pContext, 0, sizeof(AvlContext));
     if (Avl_load_ini_file(pContext) < 0) {
-        ALOGE("%s: Load INI File faied, use default param", __FUNCTION__);
+        ALOGE("%s: Load INI File failed, use default param", __FUNCTION__);
         pContext->gAvldata.enable = 0;
     }
 

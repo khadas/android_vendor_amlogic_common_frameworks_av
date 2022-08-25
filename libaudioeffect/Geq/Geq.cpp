@@ -118,7 +118,7 @@ typedef struct GEQContext_s {
     geq_state_e                    state;
     GEQdata                        gGEQdata;
 
-    // when recieve setting change from app,
+    // when receive setting change from app,
     //"fade audio out->do setting->fade audio In"
     int                             bUseFade;
     AudioFade_t                     gAudFade;
@@ -524,7 +524,7 @@ int GEQ_process(effect_handle_t self, audio_buffer_t *inBuffer, audio_buffer_t *
                 ALOGI("%s: mFadeState -> %d, mCurrentVolume = %d,nSamples = %d", __FUNCTION__, pAudFade->mFadeState, pAudFade->mCurrentVolume, nSamples);
             }
 
-            // do audio traisition
+            // do audio transition
             switch (pAudFade->mFadeState) {
             case AUD_FADE_OUT_START: {
                 pAudFade->mTargetVolume = 0;
@@ -544,7 +544,7 @@ int GEQ_process(effect_handle_t self, audio_buffer_t *inBuffer, audio_buffer_t *
                     AudioFadeBuf(pAudFade, in, nSamples);
                 } else {
                     pAudFade->mFadeState = AUD_FADE_MUTE;
-                    // do actrually setting
+                    // do actually setting
                     modeValue = pContext->modeValue;
                     for (i = 0; i < data->band_num; i++) {
                         ALOGD("%s: Set band[%d] -> %d", __FUNCTION__, i + 1, data->usr_cfg[modeValue * data->band_num + i]);
@@ -751,7 +751,7 @@ int GEQLib_Create(const effect_uuid_t *uuid, int32_t sessionId __unused, int32_t
     }
     memset(pContext, 0, sizeof(GEQContext));
     if (GEQ_load_ini_file(pContext) < 0) {
-        ALOGE("%s: Load INI File faied, use default param", __FUNCTION__);
+        ALOGE("%s: Load INI File failed, use default param", __FUNCTION__);
         pContext->gGEQdata.enable = 1;
     }
 

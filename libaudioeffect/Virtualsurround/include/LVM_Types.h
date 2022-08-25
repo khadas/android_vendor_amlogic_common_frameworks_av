@@ -45,7 +45,7 @@ extern "C" {
 #define LVM_MAXINT_8            127                 /* Maximum positive integer size */
 #define LVM_MAXINT_16           32767
 #define LVM_MAXINT_32           2147483647
-#define LVM_MAXENUM             2147483647
+#define LVM_MAXIMUM             2147483647
 
 #define LVM_MODULEID_MASK       0xFF00              /* Mask to extract the calling module ID from callbackId */
 #define LVM_EVENTID_MASK        0x00FF              /* Mask to extract the callback event from callbackId */
@@ -133,7 +133,7 @@ typedef enum
 {
     LVM_MODE_OFF    = 0,
     LVM_MODE_ON     = 1,
-    LVM_MODE_DUMMY  = LVM_MAXENUM
+    LVM_MODE_DUMMY  = LVM_MAXIMUM
 } LVM_Mode_en;
 
 
@@ -143,7 +143,7 @@ typedef enum
     LVM_STEREO          = 0,
     LVM_MONOINSTEREO    = 1,
     LVM_MONO            = 2,
-    LVM_SOURCE_DUMMY    = LVM_MAXENUM
+    LVM_SOURCE_DUMMY    = LVM_MAXIMUM
 } LVM_Format_en;
 
 
@@ -163,8 +163,8 @@ typedef enum
     LVM_FS_96000 = 9,
     LVM_FS_192000 = 10,
 #endif
-    LVM_FS_INVALID = LVM_MAXENUM-1,
-    LVM_FS_DUMMY = LVM_MAXENUM
+    LVM_FS_INVALID = LVM_MAXIMUM-1,
+    LVM_FS_DUMMY = LVM_MAXIMUM
 } LVM_Fs_en;
 
 
@@ -175,7 +175,7 @@ typedef enum
     LVM_PERSISTENT_FAST_DATA    = LVM_MEMREGION_PERSISTENT_FAST_DATA,
     LVM_PERSISTENT_FAST_COEF    = LVM_MEMREGION_PERSISTENT_FAST_COEF,
     LVM_TEMPORARY_FAST          = LVM_MEMREGION_TEMPORARY_FAST,
-    LVM_MEMORYTYPE_DUMMY        = LVM_MAXENUM
+    LVM_MEMORYTYPE_DUMMY        = LVM_MAXIMUM
 } LVM_MemoryTypes_en;
 
 

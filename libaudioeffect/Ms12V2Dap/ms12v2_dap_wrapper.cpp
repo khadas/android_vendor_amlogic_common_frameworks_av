@@ -37,7 +37,7 @@
 #include <utils/String8.h>
 #include <utils/Errors.h>
 #include "aml_android_hidl_utils.h"
-#include "ms12v2_dap_wapper.h"
+#include "ms12v2_dap_wrapper.h"
 #include "IniParser.h"
 
 using namespace android;
@@ -50,7 +50,7 @@ extern "C" {
 
 #define DAP_LEVELER_SETTING_MIN 0
 #define DAP_LEVELER_SETTING_MAX 2
-#define DAP_LEVELER_AMOUNT_DEFALUT 4
+#define DAP_LEVELER_AMOUNT_DEFAULT 4
 #define DAP_LEVELER_AMOUNT_MIN 0
 #define DAP_LEVELER_AMOUNT_MAX 10
 #define DAP_CONTENT_PROCESS_MIN 0
@@ -104,19 +104,19 @@ typedef struct dolby_dialog_enhance {
   int de_amount;
 } dolby_dialog_enhance_t;
 
-typedef struct dolby_vol_leveler {
+typedef struct amdolby_vol_leveler {
   int vl_enable;
   int vl_amount;
 } dolby_vol_leveler_t;
 
-typedef struct dolby_geq_params {
+typedef struct amdolby_geq_params {
   int geq_enable;
   int geq_nb_bands;
   int a_geq_band_center[MAX_BAND_VALUE];
   int a_geq_band_target[MAX_BAND_VALUE];
 } dolby_geq_params_t;
 
-typedef struct dolby_ieq_params {
+typedef struct amdolby_ieq_params {
   int ieq_enable;
   int ieq_amount;
   int ieq_nb_bands;
@@ -148,7 +148,7 @@ static dolby_base default_dolby_base {
 typedef enum {
     DAP_DOLBY_PROFILE_MOVIE,
     DAP_DOLBY_PROFILE_MUSIC,
-    DAP_DOLBY_PROFILE_DAILOGUE,
+    DAP_DOLBY_PROFILE_DIALOGUE,
     DAP_DOLBY_PROFILE_NIGHT,
     DAP_DOLBY_PROFILE_UNKNOWN,
 } dolby_dap_profile_params;
@@ -162,7 +162,7 @@ typedef enum {
 
 typedef struct Ms12data_s {
     int dap_enabled;
-    int de_enable; // dialogenchancer
+    int de_enable;
     int de_amount;
     int VolumeLevelerMode;
     int VirtualizerSurroundBoost;
@@ -194,7 +194,7 @@ typedef struct Ms12data_s {
 
 typedef enum {
     DAP_PARAM_PROFILE,
-    DAP_PARAM_UP_MIXER, /*dap surroud decoder enable*/
+    DAP_PARAM_UP_MIXER, /*dap surround decoder enable*/
     DAP_PARAM_CONTENT_PROCESS, /*dap volume level*/
     DAP_PARAM_SPEAKER_VIRTUALIZER,
 
@@ -757,7 +757,7 @@ int DAPV2_setParameter(DAPV2Context *pContext, void *pParam, void *pValue) {
         data->de_amount = ptmp[1];
         sprintf(tempbuf,"ms12_runtime=-dap_dialogue_enhancer %d,%d",data->de_enable, data->de_amount);
         setParameters(String8(tempbuf));
-        ALOGD("set dialog enhance enable is %d and dialgue is %d",data->de_enable, data->de_amount);
+        ALOGD("set dialog enhance enable is %d and dialogue is %d",data->de_enable, data->de_amount);
         break;
     case DAP_PARAM_BASS_ENHANCER:
         ptmp = (int32_t *)pValue;
@@ -1033,7 +1033,7 @@ int DAPV2Lib_Create(const effect_uuid_t *uuid, int32_t sessionId __unused, int32
     memcpy((void *) & pContext->gMs12data.dolby_base_profile[0], (void *) &default_dolby_base, sizeof(pContext->gMs12data.dolby_base_profile[0]));
 
     if (DAPV2_load_ini_file(pContext) < 0) {
-        ALOGE("%s: Load INI File faied, use default param", __FUNCTION__);
+        ALOGE("%s: Load INI File failed, use default param", __FUNCTION__);
         pContext->gMs12data.dap_enabled = 1;
         pContext->gMs12data.bypass_gain = 1.0;
     }

@@ -82,7 +82,7 @@ typedef LVM_UINT16  LVCS_Configuration_t;       /* Internal algorithm configurat
 typedef enum
 {
     LVCS_HEADPHONE  = 0,
-    LVCS_DEVICE_MAX = LVM_MAXENUM
+    LVCS_DEVICE_MAX = LVM_MAXIMUM
 } LVCS_OutputDevice_en;
 
 
@@ -134,8 +134,8 @@ typedef struct
     LVCS_BypassMix_t        BypassMix;          /* Bypass mixer configuration */
 
     /* Bypass variable */
-    LVM_INT16               MSTarget0;                          /* Mixer state control variable for smooth transtion */
-    LVM_INT16               MSTarget1;                          /* Mixer state control variable for smooth transtion */
+    LVM_INT16               MSTarget0;                          /* Mixer state control variable for smooth transition */
+    LVM_INT16               MSTarget1;                          /* Mixer state control variable for smooth transition */
     LVM_INT16               bInOperatingModeTransition;         /* Operating mode transition flag */
     LVM_INT16               bTimerDone;                         /* Timer completion flag */
     LVM_Timer_Params_t      TimerParams;                        /* Timer parameters */

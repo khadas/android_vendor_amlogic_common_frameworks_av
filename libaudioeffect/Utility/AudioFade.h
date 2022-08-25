@@ -55,7 +55,7 @@ typedef enum {
 typedef struct {
     int mFadeState;
     fadeMethod mfadeMethod;
-    fade_direction_e mfadeDirction;
+    fade_direction_e mfadeDirection;
     unsigned int mfadeTimeUsed;
     unsigned int mfadeTimeTotal;
     unsigned int mfadeFramesUsed;

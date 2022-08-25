@@ -54,7 +54,7 @@ extern "C" {
 
 const char *DBXStatusstr[] = {"Disable", "Enable"};
 
-// effect_handle_t interface implementation for DBX effectextern
+// effect_handle_t interface implementation for DBX external effect
 extern const struct effect_interface_s DBXInterface;
 
 //DBXTV effect TYPE: a41cedc0-578e-11e5-9cb0-0002a5d5c51b
@@ -577,12 +577,12 @@ int DBXLib_Create(const effect_uuid_t *uuid, int32_t sessionId __unused, int32_t
     memset(pContext, 0, sizeof(DBXContext));
 
     if (DBX_load_ini_file(pContext) < 0) {
-        ALOGE("%s: Load INI File faied, use default param", __FUNCTION__);
+        ALOGE("%s: Load INI File failed, use default param", __FUNCTION__);
         pContext->gDBXdata.enable = 1;
     }
 
     if (DBX_load_lib(pContext) < 0) {
-        ALOGE("%s: Load Library File faied", __FUNCTION__);
+        ALOGE("%s: Load Library File failed", __FUNCTION__);
     }
 
     pContext->itfe = &DBXInterface;

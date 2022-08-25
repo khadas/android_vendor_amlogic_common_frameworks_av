@@ -62,17 +62,17 @@ const effect_descriptor_t TrebleBassDescriptor = {
 };
 
 enum treblebass_state_e {
-    TREBASS_STATE_UNINITIALIZED,
-    TREBASS_STATE_INITIALIZED,
-    TREBASS_STATE_ACTIVE,
+    TREBLEBASS_STATE_UNINITIALIZED,
+    TREBLEBASS_STATE_INITIALIZED,
+    TREBLEBASS_STATE_ACTIVE,
 };
 
 typedef enum {
-    TREBASS_PARAM_INVALID = -1,
-    TREBASS_PARAM_BASS_LEVEL,
-    TREBASS_PARAM_TREBLE_LEVEL,
-    TREBASS_PARAM_ENABLE,
-} TREBASSparams;
+    TREBLEBASS_PARAM_INVALID = -1,
+    TREBLEBASS_PARAM_BASS_LEVEL,
+    TREBLEBASS_PARAM_TREBLE_LEVEL,
+    TREBLEBASS_PARAM_ENABLE,
+} TREBLEBASSParams;
 
 typedef struct TrebleBasscfg_s {
     int32_t     bass_level;
@@ -87,14 +87,14 @@ typedef struct TreBassdata_s {
     int32_t       enable;
 } TreBassdata;
 
-typedef struct TREBASSContext_s {
+typedef struct TREBLEBASSContext_s {
     const struct effect_interface_s *itfe;
     effect_config_t                 config;
     treblebass_state_e                    state;
     TreBassdata                        gTreBassdata;
-} TREBASSContext;
+} TREBLEBASSContext;
 
-const char *TREBASSStatusstr[] = {"Disable", "Enable"};
+const char *TREBLEBASSStatusstr[] = {"Disable", "Enable"};
 
 int TrebleBass_get_model_name(char *model_name, int size)
 {
@@ -142,7 +142,7 @@ exit:
 }
 
 
-int TrebleBass_load_ini_file(TREBASSContext *pContext)
+int TrebleBass_load_ini_file(TREBLEBASSContext *pContext)
 {
     int result = -1;
     char ini_name[100] = {0};
@@ -172,7 +172,7 @@ error:
     return result;
 }
 
-int TrebleBass_init(TREBASSContext *pContext)
+int TrebleBass_init(TREBLEBASSContext *pContext)
 {
     //TreBassdata *data = &pContext->gTreBassdata;
     //int32_t count = data->count;
@@ -198,7 +198,7 @@ int TrebleBass_init(TREBASSContext *pContext)
     return 0;
 }
 
-int TrebleBass_configure(TREBASSContext *pContext, effect_config_t *pConfig)
+int TrebleBass_configure(TREBLEBASSContext *pContext, effect_config_t *pConfig)
 {
     if (pConfig->inputCfg.samplingRate != pConfig->outputCfg.samplingRate)
         return -EINVAL;
@@ -223,7 +223,7 @@ int TrebleBass_configure(TREBASSContext *pContext, effect_config_t *pConfig)
     return 0;
 }
 
-int TrebleBass_getParameter(TREBASSContext *pContext, void *pParam, size_t *pValueSize, void *pValue)
+int TrebleBass_getParameter(TREBLEBASSContext *pContext, void *pParam, size_t *pValueSize, void *pValue)
 {
     int32_t param = *(int32_t *)pParam;
     int32_t value;
@@ -231,7 +231,7 @@ int TrebleBass_getParameter(TREBASSContext *pContext, void *pParam, size_t *pVal
     TrebleBasscfg *tbcfg = &data->tbcfg;
 
     switch (param) {
-    case TREBASS_PARAM_BASS_LEVEL:
+    case TREBLEBASS_PARAM_BASS_LEVEL:
         if (*pValueSize < sizeof(int32_t)) {
             *pValueSize = 0;
             return -EINVAL;
@@ -239,7 +239,7 @@ int TrebleBass_getParameter(TREBASSContext *pContext, void *pParam, size_t *pVal
         *(int32_t *) pValue = tbcfg->bass_level;
         ALOGD("%s: Get Bass -> %d level", __FUNCTION__, tbcfg->bass_level);
         break;
-    case TREBASS_PARAM_TREBLE_LEVEL:
+    case TREBLEBASS_PARAM_TREBLE_LEVEL:
         if (*pValueSize < sizeof(int32_t)) {
             *pValueSize = 0;
             return -EINVAL;
@@ -247,14 +247,14 @@ int TrebleBass_getParameter(TREBASSContext *pContext, void *pParam, size_t *pVal
         *(int32_t *) pValue = tbcfg->treble_level;
         ALOGD("%s: Get Treble -> %d level", __FUNCTION__, tbcfg->treble_level);
         break;
-    case TREBASS_PARAM_ENABLE:
+    case TREBLEBASS_PARAM_ENABLE:
         if (*pValueSize < sizeof(int32_t)) {
             *pValueSize = 0;
             return -EINVAL;
         }
         value = data->enable;
         *(int32_t *) pValue = value;
-        ALOGD("%s: Get status -> %s", __FUNCTION__, TREBASSStatusstr[value]);
+        ALOGD("%s: Get status -> %s", __FUNCTION__, TREBLEBASSStatusstr[value]);
         break;
     default:
         ALOGE("%s: unknown param %d", __FUNCTION__, param);
@@ -264,7 +264,7 @@ int TrebleBass_getParameter(TREBASSContext *pContext, void *pParam, size_t *pVal
     return 0;
 }
 
-int TrebleBass_setParameter(TREBASSContext *pContext, void *pParam, void *pValue)
+int TrebleBass_setParameter(TREBLEBASSContext *pContext, void *pParam, void *pValue)
 {
     int32_t param = *(int32_t *)pParam;
     int32_t value;
@@ -272,7 +272,7 @@ int TrebleBass_setParameter(TREBASSContext *pContext, void *pParam, void *pValue
     TrebleBasscfg *tbcfg = &data->tbcfg;
 
     switch (param) {
-    case TREBASS_PARAM_BASS_LEVEL:
+    case TREBLEBASS_PARAM_BASS_LEVEL:
         value = *(int32_t *)pValue;
         if (value < 0 || value > 100) {
             ALOGE("wrong parameter %d\n", value);
@@ -284,7 +284,7 @@ int TrebleBass_setParameter(TREBASSContext *pContext, void *pParam, void *pValue
         ALOGD("%s: Set Bass -> %fdB, Treble -> %fdB, value %d",
                 __FUNCTION__, tbcfg->bass_gain, tbcfg->treble_gain, value);
         break;
-    case TREBASS_PARAM_TREBLE_LEVEL:
+    case TREBLEBASS_PARAM_TREBLE_LEVEL:
         value = *(int32_t *)pValue;
         if (value < 0 || value > 100) {
             ALOGE("wrong parameter %d\n", value);
@@ -296,11 +296,11 @@ int TrebleBass_setParameter(TREBASSContext *pContext, void *pParam, void *pValue
         ALOGD("%s: Set Bass -> %fdB, Treble -> %fdB, value %d",
                 __FUNCTION__, tbcfg->bass_gain, tbcfg->treble_gain, value);
         break;
-    case TREBASS_PARAM_ENABLE:
+    case TREBLEBASS_PARAM_ENABLE:
         value = *(int32_t *)pValue;
         data->enable = value;
 
-        ALOGD("%s: Set status -> %s", __FUNCTION__, TREBASSStatusstr[value]);
+        ALOGD("%s: Set status -> %s", __FUNCTION__, TREBLEBASSStatusstr[value]);
         break;
     default:
         ALOGE("%s: unknown param %08x", __FUNCTION__, param);
@@ -310,7 +310,7 @@ int TrebleBass_setParameter(TREBASSContext *pContext, void *pParam, void *pValue
     return 0;
 }
 
-int TrebleBass_release(TREBASSContext *pContext __unused)
+int TrebleBass_release(TREBLEBASSContext *pContext __unused)
 {
     return 0;
 }
@@ -319,7 +319,7 @@ int TrebleBass_release(TREBASSContext *pContext __unused)
 
 int TrebleBass_process(effect_handle_t self, audio_buffer_t *inBuffer, audio_buffer_t *outBuffer)
 {
-    TREBASSContext * pContext = (TREBASSContext *)self;
+    TREBLEBASSContext * pContext = (TREBLEBASSContext *)self;
 
     if (pContext == NULL) {
         return -EINVAL;
@@ -332,7 +332,7 @@ int TrebleBass_process(effect_handle_t self, audio_buffer_t *inBuffer, audio_buf
         return -EINVAL;
     }
 
-    if (pContext->state != TREBASS_STATE_ACTIVE) {
+    if (pContext->state != TREBLEBASS_STATE_ACTIVE) {
         return -ENODATA;
     }
 
@@ -350,7 +350,7 @@ int TrebleBass_process(effect_handle_t self, audio_buffer_t *inBuffer, audio_buf
     return 0;
 }
 
-int dump(TREBASSContext *pContext __unused)
+int dump(TREBLEBASSContext *pContext __unused)
 {
     return 0;
 }
@@ -358,11 +358,11 @@ int dump(TREBASSContext *pContext __unused)
 int TrebleBass_command(effect_handle_t self, uint32_t cmdCode, uint32_t cmdSize,
         void *pCmdData, uint32_t *replySize, void *pReplyData)
 {
-    TREBASSContext * pContext = (TREBASSContext *)self;
+    TREBLEBASSContext * pContext = (TREBLEBASSContext *)self;
     effect_param_t *p;
     int voffset;
 
-    if (pContext == NULL || pContext->state == TREBASS_STATE_UNINITIALIZED) {
+    if (pContext == NULL || pContext->state == TREBLEBASS_STATE_UNINITIALIZED) {
         return -EINVAL;
     }
 
@@ -385,17 +385,17 @@ int TrebleBass_command(effect_handle_t self, uint32_t cmdCode, uint32_t cmdSize,
     case EFFECT_CMD_ENABLE:
         if (pReplyData == NULL || replySize == NULL || *replySize != sizeof(int))
             return -EINVAL;
-        if (pContext->state != TREBASS_STATE_INITIALIZED)
+        if (pContext->state != TREBLEBASS_STATE_INITIALIZED)
             return -ENOSYS;
-        pContext->state = TREBASS_STATE_ACTIVE;
+        pContext->state = TREBLEBASS_STATE_ACTIVE;
         *(int *)pReplyData = 0;
         break;
     case EFFECT_CMD_DISABLE:
         if (pReplyData == NULL || replySize == NULL || *replySize != sizeof(int))
             return -EINVAL;
-        if (pContext->state != TREBASS_STATE_ACTIVE)
+        if (pContext->state != TREBLEBASS_STATE_ACTIVE)
             return -ENOSYS;
-        pContext->state = TREBASS_STATE_INITIALIZED;
+        pContext->state = TREBLEBASS_STATE_INITIALIZED;
         *(int *)pReplyData = 0;
         break;
     case EFFECT_CMD_GET_PARAM:
@@ -445,7 +445,7 @@ int TrebleBass_command(effect_handle_t self, uint32_t cmdCode, uint32_t cmdSize,
 
 int TrebleBass_getDescriptor(effect_handle_t self, effect_descriptor_t *pDescriptor)
 {
-    TREBASSContext * pContext = (TREBASSContext *) self;
+    TREBLEBASSContext * pContext = (TREBLEBASSContext *) self;
 
     if (pContext == NULL || pDescriptor == NULL) {
         ALOGE("%s: invalid param", __FUNCTION__);
@@ -471,23 +471,23 @@ int TrebleBassLib_Create(const effect_uuid_t * uuid, int32_t sessionId __unused,
         return -EINVAL;
     }
 
-    TREBASSContext *pContext = new TREBASSContext;
+    TREBLEBASSContext *pContext = new TREBLEBASSContext;
     if (!pContext) {
         ALOGE("%s: alloc HPEQContext failed", __FUNCTION__);
         return -EINVAL;
     }
-    memset(pContext, 0, sizeof(TREBASSContext));
+    memset(pContext, 0, sizeof(TREBLEBASSContext));
     if (TrebleBass_load_ini_file(pContext) < 0) {
-        ALOGE("%s: Load INI File faied, use default param", __FUNCTION__);
+        ALOGE("%s: Load INI File failed, use default param", __FUNCTION__);
         pContext->gTreBassdata.enable = 1;
     }
 
     pContext->itfe = &TrebleBassInterface;
-    pContext->state = TREBASS_STATE_UNINITIALIZED;
+    pContext->state = TREBLEBASS_STATE_UNINITIALIZED;
 
     *pHandle = (effect_handle_t)pContext;
 
-    pContext->state = TREBASS_STATE_INITIALIZED;
+    pContext->state = TREBLEBASS_STATE_INITIALIZED;
 
     ALOGD("%s: %p", __FUNCTION__, pContext);
 
@@ -496,14 +496,14 @@ int TrebleBassLib_Create(const effect_uuid_t * uuid, int32_t sessionId __unused,
 
 int TrebleBassLib_Release(effect_handle_t handle)
 {
-    TREBASSContext * pContext = (TREBASSContext *)handle;
+    TREBLEBASSContext * pContext = (TREBLEBASSContext *)handle;
 
     if (pContext == NULL) {
         return -EINVAL;
     }
 
     TrebleBass_release(pContext);
-    pContext->state = TREBASS_STATE_UNINITIALIZED;
+    pContext->state = TREBLEBASS_STATE_UNINITIALIZED;
     delete pContext;
 
     return 0;

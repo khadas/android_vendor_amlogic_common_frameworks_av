@@ -109,7 +109,7 @@ typedef enum
 {
     LVCS_OFF = 0,
     LVCS_ON  = 15,
-    LVCS_MAX = LVM_MAXENUM
+    LVCS_MAX = LVM_MAXIMUM
 } LVCS_Modes_en;
 
 
@@ -120,7 +120,7 @@ typedef enum
     LVCS_DATA           = 1,
     LVCS_COEFFICIENT    = 2,
     LVCS_PERSISTENT     = 3,
-    LVCS_MEMORYTYPE_MAX = LVM_MAXENUM
+    LVCS_MEMORYTYPE_MAX = LVM_MAXIMUM
 } LVCS_MemoryTypes_en;
 
 
@@ -130,9 +130,9 @@ typedef enum
     LVCS_SUCCESS        = 0,                        /* Successful return from a routine */
     LVCS_ALIGNMENTERROR = 1,                        /* Memory alignment error */
     LVCS_NULLADDRESS    = 2,                        /* NULL allocation address */
-    LVCS_TOOMANYSAMPLES = 3,                        /* Maximum block size exceeded */
+    LVCS_TOO_MANY_SAMPLES = 3,                        /* Maximum block size exceeded */
     LVCS_INVALIDBUFFER  = 4,                        /* Invalid buffer processing request */
-    LVCS_STATUSMAX      = LVM_MAXENUM
+    LVCS_STATUSMAX      = LVM_MAXIMUM
 } LVCS_ReturnStatus_en;
 
 
@@ -143,7 +143,7 @@ typedef enum
 {
     LVCS_STEREO       = 0,
     LVCS_MONOINSTEREO = 1,
-    LVCS_SOURCEMAX    = LVM_MAXENUM
+    LVCS_SOURCEMAX    = LVM_MAXIMUM
 } LVCS_SourceFormat_en;
 
 
@@ -154,7 +154,7 @@ typedef enum
 {
     LVCS_HEADPHONES             = 0,
     LVCS_EX_HEADPHONES          = 1,
-    LVCS_SPEAKERTYPE_MAX        = LVM_MAXENUM
+    LVCS_SPEAKERTYPE_MAX        = LVM_MAXIMUM
 } LVCS_SpeakerType_en;
 
 /*
@@ -253,7 +253,7 @@ typedef struct
 /* PARAMETERS:                                                                          */
 /*  hInstance               Instance Handle                                             */
 /*  pMemoryTable            Pointer to an empty memory definition table                 */
-/*  pCapabilities           Pointer to the default capabilites                          */
+/*  pCapabilities           Pointer to the default capabilities                          */
 /*                                                                                      */
 /* RETURNS:                                                                             */
 /*  LVCS_Success            Succeeded                                                   */

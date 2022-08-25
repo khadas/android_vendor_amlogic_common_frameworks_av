@@ -28,9 +28,9 @@
 /*  The timer will count down a number of ms, based on the number of samples it         */
 /*  sees and the curent sampling rate.  When the timer expires, a registered            */
 /*  callback function will be called.                                                   */
-/*  The maximal number of sampless that can be called by the timer is 2^32, which       */
+/*  The maximal number of samples that can be called by the timer is 2^32, which       */
 /*  corresponds to 24.8 hours at a sampling rate of 48 kHz                              */
-/*  The timer currently does not suport changes in sampling rate while timing.          */
+/*  The timer currently does not support changes in sampling rate while timing.          */
 /****************************************************************************************/
 
 

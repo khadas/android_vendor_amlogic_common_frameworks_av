@@ -194,7 +194,7 @@ void LVC_MixSoft_2St_D16C31_SAT( LVMixer3_2St_st *pInstance,
                                       LVM_INT16             n);
 #endif
 /**********************************************************************************/
-/* For applying different gains to Left and right chennals                        */
+/* For applying different gains to Left and right channels                        */
 /* MixerStream[0] applies to Left channel                                         */
 /* MixerStream[1] applies to Right channel                                        */
 /* Gain values should not be more that 1.0                                        */
