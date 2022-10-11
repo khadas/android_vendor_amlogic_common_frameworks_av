@@ -118,28 +118,31 @@ typedef struct HPEQContext_s {
 
 const char *HPEQStatusstr[] = {"Disable", "Enable"};
 
-const int32_t default_usr_cfg[] __unused = {
-     3,  0,  0,  0,  3,   /* standard */
-     8,  5, -3,  5,  6,   /* music */
-    12, -6,  7, 12, 10,   /* news */
-     0,  0,  0,  0,  0,   /* movie */
+const int32_t default_usr_cfg[] = {
+     0,  0,  0,  0,  0,   /* standard */
+     3,  5, -3,  5,  0,   /* music */
+     0,  3,  3,  0,  0,   /* news */
+     2,  6,  6,  2,  3,   /* movie */
      6, -2, -2,  6, -3,   /* game */
-     8, -8, 12, -1, -4,   /* user */
+     0,  0,  0,  0,  0,   /* user */
 };
 
-    static int getprop_bool(const char *path)
-    {
-        char buf[PROPERTY_VALUE_MAX];
-        int ret = -1;
+#ifdef HPEQ_DEBUG
+static int getprop_bool(const char *path)
+{
+    char buf[PROPERTY_VALUE_MAX];
+    int ret = -1;
 
-        ret = property_get(path, buf, NULL);
-        if (ret > 0) {
-            if (strcasecmp(buf, "true") == 0 || strcmp(buf, "1") == 0) {
-                return 1;
-            }
+    ret = property_get(path, buf, NULL);
+    if (ret > 0) {
+        if (strcasecmp(buf, "true") == 0 || strcmp(buf, "1") == 0) {
+            return 1;
         }
-        return 0;
     }
+    return 0;
+}
+#endif
+
 int HPEQ_get_model_name(char *model_name, int size)
 {
      int ret = -1;
@@ -731,9 +734,22 @@ int HPEQLib_Create(const effect_uuid_t *uuid, int32_t sessionId __unused, int32_
         return -EINVAL;
     }
     memset(pContext, 0, sizeof(HPEQContext));
+
     if (HPEQ_load_ini_file(pContext) < 0) {
         ALOGE("%s: Load INI File failed, use default param", __FUNCTION__);
         pContext->gHPEQdata.enable = 1;
+        pContext->gHPEQdata.mode_num = 6;
+        pContext->gHPEQdata.band_num = 5;
+
+        if (pContext->gHPEQdata.usr_cfg == NULL) {
+            pContext->gHPEQdata.usr_cfg = (int *)calloc(pContext->gHPEQdata.band_num * pContext->gHPEQdata.mode_num, sizeof(int));
+            if (!pContext->gHPEQdata.usr_cfg) {
+                ALOGE("%s: default alloc failed", __FUNCTION__);
+                return -EINVAL;
+            }
+        }
+        memcpy((void *) pContext->gHPEQdata.usr_cfg, (void *) &default_usr_cfg,
+            pContext->gHPEQdata.band_num * pContext->gHPEQdata.mode_num * sizeof(int));
     }
 
     pContext->itfe = &HPEQInterface;

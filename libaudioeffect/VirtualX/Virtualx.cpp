@@ -333,15 +333,28 @@ typedef struct TS_cfg_s {
     tbhdx_param               tbhdx;
 } TS_cfg;
 
-static TS_cfg default_TS_cfg {
-    {1,1,0,1.0,1.0,1.0,1.0,1.0,0,0,1},{0,0.4},{0,0,2,0.3339,0.3,4,1},
+static TS_cfg default_TS_cfg_on {
+    {1,0,0,1.0,1.0,1.3,1.0,1.3,0,0,0},{0,0.1},{1,0,5,0.005,0.3,4,1},
 };
+
+static TS_cfg default_TS_cfg_off {
+    {1,0,0,1.0,0.5,1.3,1.0,1.3,0,0,0},{0,0.1},{0,0,5,0.005,0.3,4,1},
+};
+
 typedef struct DC_cfg_s {
     vxdialogclarity_param     vxdialogclarity;
 } DC_cfg;
 
-static DC_cfg default_DC_cfg {
-    0,0.4,
+static DC_cfg default_DC_cfg_off {
+    0,0.0,
+};
+
+static DC_cfg default_DC_cfg_low {
+    1,0.2,
+};
+
+static DC_cfg default_DC_cfg_high {
+    1,0.4,
 };
 
 #define TS_MODE_MUM     2
@@ -355,8 +368,8 @@ typedef struct Virtualxcfg_s {
 } Virtualxcfg;
 
 static Virtualxcfg default_Virtualxcfg {
-    {1,0,0,1.0,1.0},{1,1.0,1.0,1.0,100,0,1.0,1.0,1.0,1.0,5,50,500,500,8,20,0,7,15,5,250,4.0,0.501,1.0,250,4.0,0.501,1.0,250,4.0,0.501,1.0,},
-    {1,-24,0},{1,0,1.0,1.0,1.0,5,{100,300,1000,3000,10000}},
+    {1,0,0,1.0,1.0},{1,1.0,0.0625,1.0,100,0,1.0,1.4,1.0,1.0,5,50,500,500,8,20,0,7,15,5,250,4.0,0.501,1.0,250,4.0,0.501,1.0,250,4.0,0.501,1.0,},
+    {0,-10,0},{1,0,1.0,1.0,1.0,5,{100,300,1000,3000,10000}},
 };
 
 typedef struct vxdata_s {
@@ -738,7 +751,7 @@ static int Virtualx_load_ini_file(vxContext *pContext)
         goto error;
     }
     data->vxcfg.vxlib.output_gain = atof(Rch);
-    //ALOGD("vxlib.output_gain is %d",data->vxcfg.vxlib.output_gain);
+    //ALOGD("vxlib.output_gain is %f",data->vxcfg.vxlib.output_gain);
 
     //trusurroundx parse dialogClarity parse Trubass HDX parse
     ini_value =  pIniParser->GetString("Virtualx", "surround_mode_on", "NULL");
@@ -4228,14 +4241,19 @@ int VirtualxLib_Create(const effect_uuid_t *uuid, int32_t sessionId __unused, in
         return -EINVAL;
     }
     memset(pContext, 0, sizeof(vxContext));
-    memcpy((void *) & pContext->gvxdata.DC_usr_cfg[0], (void *) &default_DC_cfg, sizeof(pContext->gvxdata.DC_usr_cfg[0]));
-    memcpy((void *) & pContext->gvxdata.TS_usr_cfg[0], (void *) &default_TS_cfg, sizeof(pContext->gvxdata.TS_usr_cfg[0]));
-    memcpy((void *) & pContext->gvxdata.vxcfg,(void *) & default_Virtualxcfg,sizeof(pContext->gvxdata.vxcfg));
 
     if (Virtualx_load_ini_file(pContext) < 0) {
         ALOGE("%s: Load INI File failed, use default param", __FUNCTION__);
         pContext->gvxdata.enable = 1;
         pContext->gvxdata.latency = 2648;
+        memcpy((void *) & pContext->gvxdata.vxcfg,(void *) & default_Virtualxcfg,sizeof(pContext->gvxdata.vxcfg));
+
+        memcpy((void *) & pContext->gvxdata.DC_usr_cfg[0], (void *) &default_DC_cfg_off, sizeof(pContext->gvxdata.DC_usr_cfg[0]));
+        memcpy((void *) & pContext->gvxdata.DC_usr_cfg[1], (void *) &default_DC_cfg_low, sizeof(pContext->gvxdata.DC_usr_cfg[1]));
+        memcpy((void *) & pContext->gvxdata.DC_usr_cfg[2], (void *) &default_DC_cfg_high, sizeof(pContext->gvxdata.DC_usr_cfg[2]));
+
+        memcpy((void *) & pContext->gvxdata.TS_usr_cfg[0], (void *) &default_TS_cfg_on, sizeof(pContext->gvxdata.TS_usr_cfg[0]));
+        memcpy((void *) & pContext->gvxdata.TS_usr_cfg[1], (void *) &default_TS_cfg_off, sizeof(pContext->gvxdata.TS_usr_cfg[1]));
     }
 
     if (Virtualx_load_lib(pContext) < 0) {

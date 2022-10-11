@@ -579,6 +579,9 @@ int DBXLib_Create(const effect_uuid_t *uuid, int32_t sessionId __unused, int32_t
     if (DBX_load_ini_file(pContext) < 0) {
         ALOGE("%s: Load INI File failed, use default param", __FUNCTION__);
         pContext->gDBXdata.enable = 1;
+        pContext->gDBXdata.mode.son_mode = 0;
+        pContext->gDBXdata.mode.sur_mode = 0;
+        pContext->gDBXdata.mode.sur_mode = 0;
     }
 
     if (DBX_load_lib(pContext) < 0) {
