@@ -48,6 +48,8 @@ namespace android {
         MEDIA_UNLOAD_END            = 17,
         MEDIA_PREPARE_START         = 18,
         MEDIA_AUDIO_CODEC_CHANGED   = 19,
+        //for iptv soft probe
+        MEIDA_IPTV_INFO             = 208,
     };
     enum {
 
@@ -79,6 +81,16 @@ namespace android {
         MEDIA_INFO_VMX_DECODE_STATUS = 0x9100,        //report decode status
         MEDIA_INFO_VMX_CHECKPIN_STATUS = 0x9101,    //report checkpin status
         MEDIA_INFO_VMX_CA_VERSION = 0x9102,            //report vmxca client version
+        //for iptv soft probe
+        MEDIA_INFO_PLAYERID = 0x10000,
+        MEDIA_INFO_RESUME   = 0x10001,
+        MEDIA_INFO_CACHED_DURATION = 0x10002,
+        MEDIA_INFO_BW_CHANGED = 0x10003,
+        MEDIA_INFO_VIDEO_MOSAIC = 0x10004,
+        MEDIA_INFO_VIDEO_MOSAIC_END = 0x10005,
+        MEDIA_INFO_LIVEPLAYBACK_UNDERLOAD = 0x10006,
+        MEDIA_INFO_LIVEPLAYBACK_UNDERLOAD_END = 0x10007,
+        MEDIA_INFO_REPORT_IPTV_ERRORS = 0x10008,
     };
 
         enum {
@@ -164,7 +176,6 @@ namespace android {
         INVOKE_ID__CONTROL_CHANGEPIN             = 6101,         // add for changepin
         INVOKE_ID__CONTROL_SETDRMLEVEL           = 6102,         // add for setdrm level
         INVOKE_ID__GET_CA_VERSION                = 6103,         // add for get vmxca version
-
         INVOKE_ID__SCTE35_COMMAND_TYPE           = 7000,    //add for splice info
         INVOKE_ID__SCTE35_SPLICE_NULL            = 7001,
         INVOKE_ID__SCTE35_SPLICE_SCHEDULE        = 7002,
@@ -172,13 +183,20 @@ namespace android {
         INVOKE_ID__SCTE35_SPLICE_TIME_SIGNAL              = 7004,
         INVOKE_ID__SCTE35_SPLICE_BANDWIDTH_RESERVATION    = 7005,
         INVOKE_ID__SCTE35_SPLICE_SPLICE_PRIVATE_COMMAND   = 7006,
-
     };
     enum {
         // 3xx
         MEDIA_ERROR_PLAYER_NETWORK = 300,
         MEDIA_ERROR_PLAYER_REPORT = 301,
         MEDIA_ERROR_UDRM_MSG = 302,
+        // for iptv soft probe
+        ERROR_NETWORK_CONNECTION_FAILED = 0x10001,
+        ERROR_NETWORK_READ_TIMEOUT = 0x10002,
+        ERROR_DEMUX_PMT = 0x20001,
+        ERROR_DEMUX_PID = 0x20002,
+        ERROR_DEMUX_UNSUPPORTED_FORMAT = 0x20003,
+        ERROR_DECODER_AUDIO_DATA = 0x30001,
+        ERROR_DECODER_VIDEO_DATA = 0x30002,
     };
 }; // namespace android
 
