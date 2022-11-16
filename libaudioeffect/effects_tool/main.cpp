@@ -94,67 +94,6 @@ float index1[BALANCE_MAX_BANDS] = {0};
 
 const char *BalanceStatusstr[] = {"Disable", "Enable"};
 
-//-----------TruSurround parameters---------------------------
-typedef struct SRS_param_s {
-    effect_param_t param;
-    uint32_t command;
-    union {
-        uint32_t v;
-        float f;
-    };
-} SRS_param_t;
-
-typedef enum {
-    SRS_PARAM_MODE = 0,
-    SRS_PARAM_DIALOGCLARITY_MODE,
-    SRS_PARAM_SURROUND_MODE,
-    SRS_PARAM_VOLUME_MODE,
-    SRS_PARAM_ENABLE,
-    SRS_PARAM_TRUEBASS_ENABLE,
-    SRS_PARAM_TRUEBASS_SPKER_SIZE,
-    SRS_PARAM_TRUEBASS_GAIN,
-    SRS_PARAM_DIALOG_CLARITY_ENABLE,
-    SRS_PARAM_DIALOGCLARITY_GAIN,
-    SRS_PARAM_DEFINITION_ENABLE,
-    SRS_PARAM_DEFINITION_GAIN,
-    SRS_PARAM_SURROUND_ENABLE,
-    SRS_PARAM_SURROUND_GAIN,
-    SRS_PARAM_INPUT_GAIN,
-    SRS_PARAM_OUTPUT_GAIN,
-    SRS_PARAM_OUTPUT_GAIN_COMP,
-} SRS_params;
-
-SRS_param_t gSRSParam[] = {
-    {{0, 4, 4}, SRS_PARAM_MODE, {0}},
-    {{0, 4, 4}, SRS_PARAM_DIALOGCLARITY_MODE, {0}},
-    {{0, 4, 4}, SRS_PARAM_SURROUND_MODE, {0}},
-    {{0, 4, 4}, SRS_PARAM_VOLUME_MODE, {0}},
-    {{0, 4, 4}, SRS_PARAM_ENABLE, {1}},
-    {{0, 4, 4}, SRS_PARAM_TRUEBASS_ENABLE, {0}},
-    {{0, 4, 4}, SRS_PARAM_TRUEBASS_SPKER_SIZE, {0}},
-    {{0, 4, 4}, SRS_PARAM_TRUEBASS_GAIN, {0}},
-    {{0, 4, 4}, SRS_PARAM_DIALOG_CLARITY_ENABLE, {0}},
-    {{0, 4, 4}, SRS_PARAM_DIALOGCLARITY_GAIN, {0}},
-    {{0, 4, 4}, SRS_PARAM_DEFINITION_ENABLE, {0}},
-    {{0, 4, 4}, SRS_PARAM_DEFINITION_GAIN, {0}},
-    {{0, 4, 4}, SRS_PARAM_SURROUND_ENABLE, {0}},
-    {{0, 4, 4}, SRS_PARAM_SURROUND_GAIN, {0}},
-    {{0, 4, 4}, SRS_PARAM_INPUT_GAIN, {0}},
-    {{0, 4, 4}, SRS_PARAM_OUTPUT_GAIN, {0}},
-    {{0, 4, 4}, SRS_PARAM_OUTPUT_GAIN_COMP, {0}},
-};
-
-const char *SRSModestr[] = {"Standard", "Music", "Movie", "Clear Voice", "Enhanced Bass", "Custom"};
-
-const char *SRSStatusstr[] = {"Disable", "Enable"};
-const char *SRSTrueBassstr[] = {"Disable", "Enable"};
-const char *SRSDialogClaritystr[] = {"Disable", "Enable"};
-const char *SRSDefinitionstr[] = {"Disable", "Enable"};
-const char *SRSSurroundstr[] = {"Disable", "Enable"};
-
-const char *SRSDialogClarityModestr[] = {"OFF", "LOW", "HIGH"};
-const char *SRSSurroundModestr[] = {"ON", "OFF"};
-
 //-------------Virtualx parameter--------------------------
 typedef struct Virtualx_param_s {
     effect_param_t param;
@@ -336,82 +275,22 @@ GEQ_param_t gGEQParam[] = {
 
 const char *GEQStatusstr[] = {"Disable", "Enable"};
 
-//-------------AVL parameters--------------------------
-typedef struct Avl_param_s {
-    effect_param_t param;
-    uint32_t command;
-    union {
-        int32_t v;
-        float f;
-    };
-} Avl_param_t;
-
-typedef enum {
-    AVL_PARAM_ENABLE,
-    AVL_PARAM_PEAK_LEVEL,
-    AVL_PARAM_DYNAMIC_THRESHOLD,
-    AVL_PARAM_NOISE_THRESHOLD,
-    AVL_PARAM_RESPONSE_TIME,
-    AVL_PARAM_RELEASE_TIME,
-    AVL_PARAM_SOURCE_IN,
-} Avl_params;
-
-Avl_param_t gAvlParam[] = {
-    {{0, 4, 4}, AVL_PARAM_ENABLE, {1}},
-    {{0, 4, 4}, AVL_PARAM_PEAK_LEVEL, {-18}},
-    {{0, 4, 4}, AVL_PARAM_DYNAMIC_THRESHOLD, {-24}},
-    {{0, 4, 4}, AVL_PARAM_NOISE_THRESHOLD, {-40}},
-    {{0, 4, 4}, AVL_PARAM_RESPONSE_TIME, {512}},
-    {{0, 4, 4}, AVL_PARAM_RELEASE_TIME, {2}},
-    {{0, 4, 4}, AVL_PARAM_SOURCE_IN, {3}},
-};
-
-const char *AvlStatusstr[] = {"Disable", "Enable"};
-
-//-------------DBX parameters--------------------------
-typedef struct dbxtv_param_s {
-    effect_param_t param;
-    uint32_t command;
-    union {
-        uint32_t v;
-        signed char mode[3];
-    };
-} dbxtv_param_t;
-
-typedef enum {
-    DBX_PARAM_ENABLE,
-    DBX_SET_MODE,
-} DBXparams;
-
-dbxtv_param_t gdbxtvparam[] = {
-    {{0, 4, 4}, DBX_PARAM_ENABLE, {1}},
-    {{0, 4, 4}, DBX_SET_MODE, {0}},
-};
-
-const char *DBXStatusstr[] = {"Disable", "Enable"};
-
 //-------UUID------------------------------------------
 typedef enum {
     EFFECT_BALANCE = 0,
-    EFFECT_SRS,
     EFFECT_TREBLEBASS,
     EFFECT_HPEQ,
-    EFFECT_AVL,
     EFFECT_GEQ,
     EFFECT_VIRTUALX,
-    EFFECT_DBX,
     EFFECT_MAX,
 } EFFECT_params;
 
 effect_uuid_t gEffectStr[] = {
     {0x6f33b3a0, 0x578e, 0x11e5, 0x892f, {0x00, 0x02, 0xa5, 0xd5, 0xc5, 0x1b}}, // 0:Balance
-    {0x8a857720, 0x0209, 0x11e2, 0xa9d8, {0x00, 0x02, 0xa5, 0xd5, 0xc5, 0x1b}}, // 1:TruSurround
-    {0x76733af0, 0x2889, 0x11e2, 0x81c1, {0x08, 0x00, 0x20, 0x0c, 0x9a, 0x66}}, // 2:TrebleBass
-    {0x049754aa, 0xc4cf, 0x439f, 0x897e, {0x37, 0xdd, 0x0c, 0x38, 0x11, 0x20}}, // 3:Hpeq
-    {0x08246a2a, 0xb2d3, 0x4621, 0xb804, {0x42, 0xc9, 0xb4, 0x78, 0xeb, 0x9d}}, // 4:Avl
-    {0x2e2a5fa6, 0xcae8, 0x45f5, 0xbb70, {0xa2, 0x9c, 0x1f, 0x30, 0x74, 0xb2}}, // 5:Geq
-    {0x61821587, 0xce3c, 0x4aac, 0x9122, {0x86, 0xd8, 0x74, 0xea, 0x1f, 0xb1}}, // 6:Virtualx
-    {0x07210842, 0x7432, 0x4624, 0x8b97, {0x35, 0xac, 0x87, 0x82, 0xef, 0xa3}}, // 7:DBX
+    {0x76733af0, 0x2889, 0x11e2, 0x81c1, {0x08, 0x00, 0x20, 0x0c, 0x9a, 0x66}}, // 1:TrebleBass
+    {0x049754aa, 0xc4cf, 0x439f, 0x897e, {0x37, 0xdd, 0x0c, 0x38, 0x11, 0x20}}, // 2:Hpeq
+    {0x2e2a5fa6, 0xcae8, 0x45f5, 0xbb70, {0xa2, 0x9c, 0x1f, 0x30, 0x74, 0xb2}}, // 3:Geq
+    {0x61821587, 0xce3c, 0x4aac, 0x9122, {0x86, 0xd8, 0x74, 0xea, 0x1f, 0xb1}}, // 4:Virtualx
 };
 
 #if 0
@@ -534,212 +413,6 @@ static int Balance_effect_func(AudioEffect* gAudioEffect, int gParamIndex, int g
         return 0;
     default:
         LOG("Balance: ParamIndex = %d invalid\n", gParamIndex);
-        return -1;
-    }
-}
-
-static int SRS_effect_func(AudioEffect* gAudioEffect, int gParamIndex, int gParamValue, float gParamScale)
-{
-    switch (gParamIndex) {
-    case SRS_PARAM_MODE:
-        if (gParamValue < 0 || gParamValue > 5) {
-            LOG("TruSurround: Mode gParamValue = %d invalid\n", gParamValue);
-            return -1;
-        }
-        gSRSParam[gParamIndex].v = gParamValue;
-        gAudioEffect->setParameter(&gSRSParam[gParamIndex].param);
-        gAudioEffect->getParameter(&gSRSParam[gParamIndex].param);
-        LOG("TruSurround: Mode is %d -> %s\n", gParamValue, SRSModestr[gSRSParam[gParamIndex].v]);
-        return 0;
-    case SRS_PARAM_DIALOGCLARITY_MODE:
-        gAudioEffect->getParameter(&gSRSParam[SRS_PARAM_DIALOG_CLARITY_ENABLE].param);
-        if (gSRSParam[SRS_PARAM_DIALOG_CLARITY_ENABLE].v == 0) {
-            LOG("TruSurround: Set Dialog Clarity Mode failed as Dialog Clarity is disabled\n");
-            return -1;
-        }
-        if (gParamValue < 0 || gParamValue > 2) {
-            LOG("TruSurround: Dialog Clarity Mode gParamValue = %d invalid\n", gParamValue);
-            return -1;
-        }
-        gSRSParam[gParamIndex].v = gParamValue;
-        gAudioEffect->setParameter(&gSRSParam[gParamIndex].param);
-        gAudioEffect->getParameter(&gSRSParam[gParamIndex].param);
-        LOG("TruSurround: Dialog Clarity Mode is %s -> %d\n", SRSDialogClarityModestr[gParamValue], gSRSParam[gParamIndex].v);
-        return 0;
-    case SRS_PARAM_SURROUND_MODE:
-        gAudioEffect->getParameter(&gSRSParam[SRS_PARAM_SURROUND_ENABLE].param);
-        if (gSRSParam[SRS_PARAM_SURROUND_ENABLE].v == 0) {
-            LOG("TruSurround: Set Surround Mode failed as Surround is disabled\n");
-            return -1;
-        }
-        if (gParamValue < 0 || gParamValue > 1) {
-            LOG("TruSurround: Surround Mode gParamValue = %d invalid\n", gParamValue);
-            return -1;
-        }
-        gSRSParam[gParamIndex].v = gParamValue;
-        gAudioEffect->setParameter(&gSRSParam[gParamIndex].param);
-        gAudioEffect->getParameter(&gSRSParam[gParamIndex].param);
-        LOG("TruSurround: Surround Mode is %s -> %d\n", SRSSurroundModestr[gParamValue], gSRSParam[gParamIndex].v);
-        return 0;
-    case SRS_PARAM_VOLUME_MODE:
-        return 0;
-    case SRS_PARAM_ENABLE:
-        if (gParamValue < 0 || gParamValue > 1) {
-            LOG("TruSurround: Status gParamValue = %d invalid\n", gParamValue);
-            return -1;
-        }
-        gSRSParam[gParamIndex].v = gParamValue;
-        gAudioEffect->setParameter(&gSRSParam[gParamIndex].param);
-        gAudioEffect->getParameter(&gSRSParam[gParamIndex].param);
-        LOG("TruSurround: Status is %d -> %s\n", gParamValue, SRSStatusstr[gSRSParam[gParamIndex].v]);
-        return 0;
-    case SRS_PARAM_TRUEBASS_ENABLE:
-        if (gParamValue < 0 || gParamValue > 1) {
-            LOG("TruSurround: True Bass gParamValue = %d invalid\n", gParamValue);
-            return -1;
-        }
-        gSRSParam[gParamIndex].v = gParamValue;
-        gAudioEffect->setParameter(&gSRSParam[gParamIndex].param);
-        gAudioEffect->getParameter(&gSRSParam[gParamIndex].param);
-        LOG("TruSurround: True Bass is %d -> %s\n", gParamValue, SRSTrueBassstr[gSRSParam[gParamIndex].v]);
-        return 0;
-    case SRS_PARAM_TRUEBASS_SPKER_SIZE:
-        gAudioEffect->getParameter(&gSRSParam[SRS_PARAM_TRUEBASS_ENABLE].param);
-        if (gSRSParam[SRS_PARAM_TRUEBASS_ENABLE].v == 0) {
-            LOG("TruSurround: Set True Bass Speaker Size failed as True Bass is disabled\n");
-            return -1;
-        }
-        if (gParamValue < 0 || gParamValue > 7) {
-            LOG("TruSurround: True Bass Speaker Size gParamValue = %d invalid\n", gParamValue);
-            return -1;
-        }
-        gSRSParam[gParamIndex].v = gParamValue;
-        gAudioEffect->setParameter(&gSRSParam[gParamIndex].param);
-        gAudioEffect->getParameter(&gSRSParam[gParamIndex].param);
-        LOG("TruSurround: True Bass Speaker Size is %d -> %d\n", gParamValue, gSRSParam[gParamIndex].v);
-        return 0;
-    case SRS_PARAM_TRUEBASS_GAIN:
-        gAudioEffect->getParameter(&gSRSParam[SRS_PARAM_TRUEBASS_ENABLE].param);
-        if (gSRSParam[SRS_PARAM_TRUEBASS_ENABLE].v == 0) {
-            LOG("TruSurround: Set True Bass Gain failed as True Bass is disabled\n");
-            return -1;
-        }
-        if (gParamScale < 0.0 || gParamScale > 1.0) {
-            LOG("TruSurround: True Bass Gain gParamScale = %f invalid\n", gParamScale);
-            return -1;
-        }
-        gSRSParam[gParamIndex].f = gParamScale;
-        gAudioEffect->setParameter(&gSRSParam[gParamIndex].param);
-        gAudioEffect->getParameter(&gSRSParam[gParamIndex].param);
-        LOG("TruSurround: True Bass Gain %f -> %f\n", gParamScale, gSRSParam[gParamIndex].f);
-        return 0;
-    case SRS_PARAM_DIALOG_CLARITY_ENABLE:
-        if (gParamValue < 0 || gParamValue > 1) {
-            LOG("TruSurround: Dialog Clarity gParamValue = %d invalid\n", gParamValue);
-            return -1;
-        }
-        gSRSParam[gParamIndex].v = gParamValue;
-        gAudioEffect->setParameter(&gSRSParam[gParamIndex].param);
-        gAudioEffect->getParameter(&gSRSParam[gParamIndex].param);
-        LOG("TruSurround: Dialog Clarity is %d -> %s\n", gParamValue, SRSDialogClaritystr[gSRSParam[gParamIndex].v]);
-        return 0;
-    case SRS_PARAM_DIALOGCLARITY_GAIN:
-        gAudioEffect->getParameter(&gSRSParam[SRS_PARAM_DIALOG_CLARITY_ENABLE].param);
-        if (gSRSParam[SRS_PARAM_DIALOG_CLARITY_ENABLE].v == 0) {
-            LOG("TruSurround: Set Dialog Clarity Gain failed as Dialog Clarity is disabled\n");
-            return -1;
-        }
-        if (gParamScale < 0.0 || gParamScale > 1.0) {
-            LOG("TruSurround: Dialog Clarity Gain gParamScale = %f invalid\n", gParamScale);
-            return -1;
-        }
-        gSRSParam[gParamIndex].f = gParamScale;
-        gAudioEffect->setParameter(&gSRSParam[gParamIndex].param);
-        gAudioEffect->getParameter(&gSRSParam[gParamIndex].param);
-        LOG("TruSurround: Dialog Clarity Gain %f -> %f\n", gParamScale, gSRSParam[gParamIndex].f);
-        return 0;
-    case SRS_PARAM_DEFINITION_ENABLE:
-        if (gParamValue < 0 || gParamValue > 1) {
-            LOG("TruSurround: Definition gParamValue = %d invalid\n", gParamValue);
-            return -1;
-        }
-        gSRSParam[gParamIndex].v = gParamValue;
-        gAudioEffect->setParameter(&gSRSParam[gParamIndex].param);
-        gAudioEffect->getParameter(&gSRSParam[gParamIndex].param);
-        LOG("TruSurround: Definition is %d -> %s\n", gParamValue, SRSDefinitionstr[gSRSParam[gParamIndex].v]);
-        return 0;
-    case SRS_PARAM_DEFINITION_GAIN:
-        gAudioEffect->getParameter(&gSRSParam[SRS_PARAM_DEFINITION_ENABLE].param);
-        if (gSRSParam[SRS_PARAM_DEFINITION_ENABLE].v == 0) {
-            LOG("TruSurround: Set Definition Gain failed as Definition is disabled\n");
-            return -1;
-        }
-        if (gParamScale < 0.0 || gParamScale > 1.0) {
-            LOG("TruSurround: Definition Gain gParamScale = %f invalid\n", gParamScale);
-            return -1;
-        }
-        gSRSParam[gParamIndex].f = gParamScale;
-        gAudioEffect->setParameter(&gSRSParam[gParamIndex].param);
-        gAudioEffect->getParameter(&gSRSParam[gParamIndex].param);
-        LOG("TruSurround: Definition Gain %f -> %f\n", gParamScale, gSRSParam[gParamIndex].f);
-        return 0;
-    case SRS_PARAM_SURROUND_ENABLE:
-        if (gParamValue < 0 || gParamValue > 1) {
-            LOG("TruSurround: Surround gParamValue = %d invalid\n", gParamValue);
-            return -1;
-        }
-        gSRSParam[gParamIndex].v = gParamValue;
-        gAudioEffect->setParameter(&gSRSParam[gParamIndex].param);
-        gAudioEffect->getParameter(&gSRSParam[gParamIndex].param);
-        LOG("TruSurround: Surround is %d -> %s\n", gParamValue, SRSSurroundstr[gSRSParam[gParamIndex].v]);
-        return 0;
-    case SRS_PARAM_SURROUND_GAIN:
-        gAudioEffect->getParameter(&gSRSParam[SRS_PARAM_SURROUND_ENABLE].param);
-        if (gSRSParam[SRS_PARAM_SURROUND_ENABLE].v == 0) {
-            LOG("TruSurround: Set Surround Gain failed as Surround is disabled\n");
-            return -1;
-        }
-        if (gParamScale < 0.0 || gParamScale > 1.0) {
-            LOG("TruSurround: Surround Gain gParamScale = %f invalid\n", gParamScale);
-            return -1;
-        }
-        gSRSParam[gParamIndex].f = gParamScale;
-        gAudioEffect->setParameter(&gSRSParam[gParamIndex].param);
-        gAudioEffect->getParameter(&gSRSParam[gParamIndex].param);
-        LOG("TruSurround: Surround Gain %f -> %f\n", gParamScale, gSRSParam[gParamIndex].f);
-        return 0;
-    case SRS_PARAM_INPUT_GAIN:
-        if (gParamScale < 0.0 || gParamScale > 1.0) {
-            LOG("TruSurround: Input Gain gParamScale = %f invalid\n", gParamScale);
-            return -1;
-        }
-        gSRSParam[gParamIndex].f = gParamScale;
-        gAudioEffect->setParameter(&gSRSParam[gParamIndex].param);
-        gAudioEffect->getParameter(&gSRSParam[gParamIndex].param);
-        LOG("TruSurround: Input Gain is %f -> %f\n", gParamScale, gSRSParam[gParamIndex].f);
-        return 0;
-    case SRS_PARAM_OUTPUT_GAIN:
-        if (gParamScale < 0.0 || gParamScale > 1.0) {
-            LOG("TruSurround: Output Gain gParamScale = %f invalid\n", gParamScale);
-            return -1;
-        }
-        gSRSParam[gParamIndex].f = gParamScale;
-        gAudioEffect->setParameter(&gSRSParam[gParamIndex].param);
-        gAudioEffect->getParameter(&gSRSParam[gParamIndex].param);
-        LOG("TruSurround: Output Gain is %f -> %f\n", gParamScale, gSRSParam[gParamIndex].f);
-        return 0;
-    case SRS_PARAM_OUTPUT_GAIN_COMP:
-        if (gParamScale < -20.0 || gParamScale > 20.0) {
-            LOG("TruSurround: Output Gain gParamScale = %f invalid\n", gParamScale);
-            return -1;
-        }
-        gSRSParam[gParamIndex].f = gParamScale;
-        gAudioEffect->setParameter(&gSRSParam[gParamIndex].param);
-        gAudioEffect->getParameter(&gSRSParam[gParamIndex].param);
-        LOG("TruSurround: Output Gain Comp is %f -> %f\n", gParamScale, gSRSParam[gParamIndex].f);
-        return 0;
-    default:
-        LOG("TruSurround: ParamIndex = %d invalid\n", gParamIndex);
         return -1;
     }
 }
@@ -1747,34 +1420,6 @@ static int HPEQ_effect_func(AudioEffect* gAudioEffect, int gParamIndex, int gPar
     }
 }
 
-static int DBX_effect_func(AudioEffect* gAudioEffect, int gParamIndex, int gParamValue, signed char gMode[3])
-{
-    int rc = 0;
-    switch (gParamIndex) {
-    case DBX_PARAM_ENABLE:
-        if (gParamValue < 0 || gParamValue > 1) {
-            LOG("DBX: Status gParamValue = %d invalid\n", gParamValue);
-            return -1;
-        }
-        gdbxtvparam[gParamIndex].v = gParamValue;
-        gAudioEffect->setParameter(&gdbxtvparam[gParamIndex].param);
-        LOG("DBX: Status is %d -> %s\n", gParamValue, DBXStatusstr[gdbxtvparam[gParamIndex].v]);
-        return 0;
-     case DBX_SET_MODE:
-        gdbxtvparam[gParamIndex].mode[0] = gMode[0];
-        LOG("DBX:mode[0] is %d\n",gdbxtvparam[gParamIndex].mode[0]);
-        gdbxtvparam[gParamIndex].mode[1] = gMode[1];
-        LOG("DBX:mode[1] is %d\n",gdbxtvparam[gParamIndex].mode[1]);
-        gdbxtvparam[gParamIndex].mode[2] = gMode[2];
-        LOG("DBX:mode[2] is %d\n",gdbxtvparam[gParamIndex].mode[2]);
-        rc = gAudioEffect->setParameter(&gdbxtvparam[gParamIndex].param);
-        LOG("rc is %d\n",rc);
-        return 0;
-    default:
-        LOG("DBX: ParamIndex = %d invalid\n", gParamIndex);
-        return -1;
-    }
-}
 static int GEQ_effect_func(AudioEffect* gAudioEffect, int gParamIndex, int gParamValue, signed char gParamBands[9])
 {
     switch (gParamIndex) {
@@ -1819,85 +1464,6 @@ static int GEQ_effect_func(AudioEffect* gAudioEffect, int gParamIndex, int gPara
         return 0;
     default:
         LOG("GEQ: ParamIndex = %d invalid\n", gParamIndex);
-        return -1;
-    }
-}
-
-static int Avl_effect_func(AudioEffect* gAudioEffect, int gParamIndex, int gParamValue)
-{
-    switch (gParamIndex) {
-    case AVL_PARAM_ENABLE:
-         if (gParamValue < 0 || gParamValue > 1) {
-            LOG("AVL: Status gParamValue = %d invalid\n", gParamValue);
-            return -1;
-        }
-        gAvlParam[gParamIndex].v = gParamValue;
-        gAudioEffect->setParameter(&gAvlParam[gParamIndex].param);
-        gAudioEffect->getParameter(&gAvlParam[gParamIndex].param);
-        LOG("Avl: Status is %d -> %s\n", gParamValue, AvlStatusstr[gAvlParam[gParamIndex].v]);
-        return 0;
-    case AVL_PARAM_PEAK_LEVEL:
-         if (gParamValue < -40 || gParamValue > 0) {
-            LOG("AVL: Status gParamValue = %d invalid\n", gParamValue);
-            return -1;
-        }
-        gAvlParam[gParamIndex].v = gParamValue;
-        gAudioEffect->setParameter(&gAvlParam[gParamIndex].param);
-        gAudioEffect->getParameter(&gAvlParam[gParamIndex].param);
-        LOG("Avl: peak_level is %d -> %d\n", gParamValue, gAvlParam[gParamIndex].v);
-        return 0;
-    case AVL_PARAM_DYNAMIC_THRESHOLD:
-         if (gParamValue < -80 || gParamValue > 0) {
-            LOG("AVL: dynamic_threshold = %d invalid\n", gParamValue);
-            return -1;
-        }
-        gAvlParam[gParamIndex].v = gParamValue;
-        gAudioEffect->setParameter(&gAvlParam[gParamIndex].param);
-        gAudioEffect->getParameter(&gAvlParam[gParamIndex].param);
-        LOG("Avl: dynamic_threshold is %d -> %d\n", gParamValue, gAvlParam[gParamIndex].v);
-        return 0;
-     case AVL_PARAM_NOISE_THRESHOLD:
-         if (gParamValue > -10) {
-            LOG("AVL: noise_threshold = %d invalid\n", gParamValue);
-            return -1;
-        }
-         gAvlParam[gParamIndex].v = gParamValue * 48;
-         gAudioEffect->setParameter(&gAvlParam[gParamIndex].param);
-         gAudioEffect->getParameter(&gAvlParam[gParamIndex].param);
-         LOG("Avl: noise_threshold is %d -> %d\n", gParamValue, gAvlParam[gParamIndex].v);
-         return 0;
-    case AVL_PARAM_RESPONSE_TIME:
-         if (gParamValue < 20 || gParamValue > 2000) {
-            LOG("AVL: Status gParamValue = %d invalid\n", gParamValue);
-            return -1;
-        }
-        gAvlParam[gParamIndex].v = gParamValue;
-        gAudioEffect->setParameter(&gAvlParam[gParamIndex].param);
-        gAudioEffect->getParameter(&gAvlParam[gParamIndex].param);
-        LOG("Avl: Status is %d -> %d\n", gParamValue, gAvlParam[gParamIndex].v);
-        return 0;
-    case AVL_PARAM_RELEASE_TIME:
-         if (gParamValue < 20 || gParamValue > 2000) {
-            LOG("AVL: Status gParamValue = %d invalid\n", gParamValue);
-            return -1;
-        }
-        gAvlParam[gParamIndex].v = gParamValue;
-        gAudioEffect->setParameter(&gAvlParam[gParamIndex].param);
-        gAudioEffect->getParameter(&gAvlParam[gParamIndex].param);
-        LOG("Avl: Status is %d -> %d\n", gParamValue, gAvlParam[gParamIndex].v);
-        return 0;
-    case AVL_PARAM_SOURCE_IN:
-        if (gParamValue < 0 || gParamValue > 5) {
-            LOG("Avl: source_id gParamValue = %d invalid\n", gParamValue);
-            return -1;
-        }
-        gAvlParam[gParamIndex].v = gParamValue;
-        gAudioEffect->setParameter(&gAvlParam[gParamIndex].param);
-        gAudioEffect->getParameter(&gAvlParam[gParamIndex].param);
-        LOG("Avl: source_id is %d -> %d\n", gParamValue, gAvlParam[gParamIndex].v);
-        return 0;
-   default:
-        LOG("Avl: ParamIndex = %d invalid\n", gParamIndex);
         return -1;
     }
 }
@@ -1989,44 +1555,7 @@ void PrintHelp(int gEffectIndex, char *name)
         LOG("ParamIndex: 5 -> Bt_Balance\n");
         LOG("ParamValue: 0 ~ 100\n");
         LOG("****************************************************************************\n\n");
-    } else if (gEffectIndex == EFFECT_SRS) {
-        LOG("********************************TruSurround*********************************\n");
-        LOG("DTS TruSurround EffectIndex: %d\n", (int)EFFECT_SRS);
-        LOG("Usage: %s %d <ParamIndex> <ParamValue/ParamScale/gParamBand>\n", name, (int)EFFECT_SRS);
-        LOG("ParamIndex: 0 -> Mode\n");
-        LOG("ParamValue: 0 -> Standard  1 -> Music   2 -> Movie   3 -> ClearVoice   4 -> EnhancedBass   5->Custom\n");
-        LOG("ParamIndex: 1 -> DiglogClarity Mode\n");
-        LOG("ParamValue: 0 -> OFF 1 -> LOW 2 -> HIGH\n");
-        LOG("ParamIndex: 2 -> Surround Mode\n");
-        LOG("ParamValue: 0 -> ON 1 -> OFF\n");
-        LOG("ParamIndex: 4 -> Enable\n");
-        LOG("ParamValue: 0 -> Disable   1 -> Enable\n");
-        LOG("ParamIndex: 5 -> TrueBass\n");
-        LOG("ParamValue: 0 -> Disable   1 -> Enable\n");
-        LOG("ParamIndex: 6 -> TrueBassSpeakSize\n");
-        LOG("ParamValue: 0 ~ 7\n");
-        LOG("ParamIndex: 7 -> TrueBassGain\n");
-        LOG("ParamScale: 0.0 ~ 1.0\n");
-        LOG("ParamIndex: 8 -> DiglogClarity\n");
-        LOG("ParamValue: 0 -> Disable   1 -> Enable\n");
-        LOG("ParamIndex: 9 -> DiglogClarityGain\n");
-        LOG("ParamScale: 0.0 ~ 1.0\n");
-        LOG("ParamIndex: 10 -> Definition\n");
-        LOG("ParamValue: 0 -> Disable   1 -> Enable\n");
-        LOG("ParamIndex: 11 -> DefinitionGain\n");
-        LOG("ParamScale: 0.0 ~ 1.0\n");
-        LOG("ParamIndex: 12 -> Surround\n");
-        LOG("ParamValue: 0 -> Disable   1 -> Enable\n");
-        LOG("ParamIndex: 13 -> SurroundGain\n");
-        LOG("ParamScale: 0.0 ~ 1.0\n");
-        LOG("ParamIndex: 14 -> InputGain\n");
-        LOG("ParamScale: 0.0 ~ 1.0\n");
-        LOG("ParamIndex: 15 -> OutputGain\n");
-        LOG("ParamScale: 0.0 ~ 1.0\n");
-        LOG("ParamIndex: 16 -> OutputGainCompensation\n");
-        LOG("ParamScale: -20.0dB ~ 20.0dB\n");
-        LOG("****************************************************************************\n\n");
-    } else if (gEffectIndex == EFFECT_TREBLEBASS) {
+    }  else if (gEffectIndex == EFFECT_TREBLEBASS) {
         LOG("*********************************TrebleBass*********************************\n");
         LOG("Amlogic Treble/Bass EffectIndex: %d\n", (int)EFFECT_TREBLEBASS);
         LOG("Usage: %s %d <ParamIndex> <ParamValue/ParamScale/gParamBand>\n", name, (int)EFFECT_TREBLEBASS);
@@ -2047,23 +1576,6 @@ void PrintHelp(int gEffectIndex, char *name)
         LOG("ParamValue: 0 -> Standard  1 -> Music   2 -> news  3 -> movie   4 -> game   5->user\n");
         LOG("ParamIndex: 2 -> custom\n");
         LOG("ParamValue: -10 ~10 \n");
-        LOG("****************************************************************************\n\n");
-    } else if (gEffectIndex == EFFECT_AVL) {
-        LOG("*********************************Avl****************************************\n");
-        LOG("Amlogic AVL EffectIndex: %d\n", (int)EFFECT_AVL);
-        LOG("Usage: %s %d <ParamIndex> <ParamValue/ParamScale/gParamBand>\n", name, (int)EFFECT_AVL);
-        LOG("ParamIndex: 0 -> Enable\n");
-        LOG("ParamValue: 0 -> Disable   1 -> Enable\n");
-        LOG("ParamIndex: 1 -> Max Level in dB\n");
-        LOG("ParamScale: -40.0 ~ 0.0\n");
-        LOG("ParamIndex: 2 -> Dynamic Threshold in dB\n");
-        LOG("ParamScale: 0 ~ -80\n");
-        LOG("ParamIndex: 3 -> Noise Threshold in dB\n");
-        LOG("ParamScale: -NAN ~ -10\n");
-        LOG("ParamIndex: 4 -> Attack Time in ms\n");
-        LOG("ParamValue: 20 ~ 2000 ms\n");
-        LOG("ParamIndex: 5 -> Release Time in ms\n");
-        LOG("ParamValue: 2000~8000 ms\n");
         LOG("****************************************************************************\n\n");
     } else if (gEffectIndex == EFFECT_GEQ) {
         LOG("*********************************GEQ****************************************\n");
@@ -2262,15 +1774,6 @@ void PrintHelp(int gEffectIndex, char *name)
         LOG("ParamIndex: %d -> DTS source channel num \n", (int)DTS_PARAM_CHANNEL_NUM);
         LOG("ParamValue: 2 | 6");
         LOG("****************************************************************************\n\n");
-    } else if (gEffectIndex == EFFECT_DBX) {
-        LOG("**********************************DBX***************************************\n");
-        LOG("DBX EffectIndex: %d\n", (int)EFFECT_DBX);
-        LOG("Usage: %s %d <ParamIndex> <ParamValue/ParamScale/gParamBand>\n", name, (int)EFFECT_DBX);
-        LOG("ParamIndex: 0 -> Enable\n");
-        LOG("ParamValue: 0 -> Disable   1 -> Enable\n");
-        LOG("ParamIndex: 1 -> Choose mode(son_mode--vol_mode--sur_mode)\n");
-        LOG("ParamValue: son_mode 0-4 vol_mode  0-2 sur_mode 0-2\n");
-        LOG("****************************************************************************\n\n");
     }
 }
 
@@ -2286,8 +1789,8 @@ int main(int argc,char **argv)
     signed char gParamBand[5] = {0};
     signed char gParamBands[9] = {0};
     float grange[VX_MAX_PARAM_SIZE] = {0};
-    String16 name16[EFFECT_MAX] = {String16("AudioEffectEQTest"), String16("AudioEffectSRSTest"), String16("AudioEffectHPEQTest"),
-        String16("AudioEffectAVLTest"), String16("AudioEffectGEQTest"),String16("AudioEffectVirtualxTest"),String16("AudioEffectDBXTest")};
+    String16 name16[EFFECT_MAX] = {String16("AudioEffectEQTest"), String16("AudioEffectHPEQTest"),
+        String16("AudioEffectGEQTest"),String16("AudioEffectVirtualxTest")};
     AudioEffect* gAudioEffect[EFFECT_MAX] = {0};
 
     if (argc < 4) {
@@ -2295,13 +1798,10 @@ int main(int argc,char **argv)
             LOG("********************Audio Effect Tuning Tool help*****************************\n");
             LOG("Choice an audio effect to get detail help!\n");
             LOG("EffectIndex: 0: Amlogic BALANCE\n");
-            LOG("             1: DTS SRS\n");
-            LOG("             2: Amlogic TREBLEBASS\n");
-            LOG("             3: Amlogic HPEQ\n");
-            LOG("             4: Amlogic AVL\n");
-            LOG("             5: Amlogic GEQ\n");
-            LOG("             6: DTS VIRTUALX\n");
-            LOG("             7: DBX-TV DBX\n");
+            LOG("             1: Amlogic TREBLEBASS\n");
+            LOG("             2: Amlogic HPEQ\n");
+            LOG("             3: Amlogic GEQ\n");
+            LOG("             4: DTS VIRTUALX\n");
             LOG("Usage: %s <EffectIndex>\n", argv[0]);
             LOG("******************************************************************************\n");
             return 0;
@@ -2320,20 +1820,6 @@ int main(int argc,char **argv)
         //------------get Balance parameters---------------------------------------
         sscanf(argv[3], "%d", &gParamValue);
         LOG("EffectIndex:%d, ParamIndex:%d, Paramvalue:%d\n", gEffectIndex, gParamIndex, gParamValue);
-        break;
-    case EFFECT_SRS:
-        //------------get TruSurround parameters-----------------------------------
-        if (gParamIndex == SRS_PARAM_TRUEBASS_GAIN
-            || gParamIndex == SRS_PARAM_DIALOGCLARITY_GAIN
-            || gParamIndex == SRS_PARAM_DEFINITION_GAIN
-            || (gParamIndex >= SRS_PARAM_SURROUND_GAIN
-            && gParamIndex <= SRS_PARAM_OUTPUT_GAIN_COMP)) {
-            sscanf(argv[3], "%f", &gParamScale);
-            LOG("EffectIndex:%d, ParamIndex:%d, ParamScale:%f\n", gEffectIndex, gParamIndex, gParamScale);
-        } else {
-            sscanf(argv[3], "%d", &gParamValue);
-            LOG("EffectIndex:%d, ParamIndex:%d, Paramvalue:%d\n", gEffectIndex, gParamIndex, gParamValue);
-        }
         break;
     case EFFECT_TREBLEBASS:
         //------------get TrebleBass parameters------------------------------------
@@ -2367,11 +1853,6 @@ int main(int argc,char **argv)
             sscanf(argv[3], "%d", &gParamValue);
             LOG("EffectIndex:%d, ParamIndex:%d, Paramvalue:%d\n", gEffectIndex, gParamIndex, gParamValue);
         }
-        break;
-    case EFFECT_AVL:
-        //------------get Avl parameters-------------------------------------------
-        sscanf(argv[3], "%d", &gParamValue);
-        LOG("EffectIndex:%d, ParamIndex:%d, Paramvalue:%d\n", gEffectIndex, gParamIndex, gParamValue);
         break;
     case EFFECT_VIRTUALX:
         //------------get Virtualx parameters--------------------------------------
@@ -2424,20 +1905,6 @@ int main(int argc,char **argv)
             LOG("EffectIndex:%d, ParamIndex:%d, Paramvalue:%d\n", gEffectIndex, gParamIndex, gParamValue);
         }
         break;
-    case EFFECT_DBX:
-        //------------get DBX parameters-------------------------------------------
-        if (gParamIndex == DBX_SET_MODE) {
-            for (int i = 0; i < 3; i++) {
-                int mode = 0;
-                sscanf(argv[i + 3], "%d", &mode);
-                gmode[i] = (char)mode;
-                LOG("EffectIndex:%d, ParamIndex:%d, ParamMode:%d\n", gEffectIndex, gParamIndex, (int)gmode[i]);
-            }
-        } else {
-            sscanf(argv[3], "%d", &gParamValue);
-            LOG("EffectIndex:%d, ParamIndex:%d, Paramvalue:%d\n", gEffectIndex, gParamIndex, gParamValue);
-        }
-        break;
     default:
         LOG("EffectIndex = %d is invalid\n", gEffectIndex);
         return -1;
@@ -2454,18 +1921,6 @@ int main(int argc,char **argv)
             //------------set Balance parameters---------------------------------------
             if (Balance_effect_func(gAudioEffect[gEffectIndex], gParamIndex, gParamValue) < 0) {
                 LOG("Balance Test failed\n");
-                goto Error;
-            }
-            break;
-        case EFFECT_SRS:
-            ret = create_audio_effect(&gAudioEffect[EFFECT_SRS], name16[EFFECT_SRS], EFFECT_SRS);
-            if (ret < 0) {
-                LOG("create TruSurround effect failed\n");
-                goto Error;
-            }
-            //------------set TruSurround parameters-----------------------------------
-            if (SRS_effect_func(gAudioEffect[gEffectIndex], gParamIndex, gParamValue, gParamScale) < 0) {
-                LOG("TruSurround Test failed\n");
                 goto Error;
             }
             break;
@@ -2501,16 +1956,6 @@ int main(int argc,char **argv)
              if (GEQ_effect_func(gAudioEffect[gEffectIndex], gParamIndex, gParamValue,gParamBands) < 0)
                 LOG("GEQ Test failed\n");
              break;
-         case EFFECT_AVL:
-            ret = create_audio_effect(&gAudioEffect[EFFECT_AVL], name16[EFFECT_AVL], EFFECT_AVL);
-            if (ret < 0) {
-                LOG("create AVl effect failed\n");
-                goto Error;
-            }
-            //------------set Avl parameters-------------------------------------------
-            if (Avl_effect_func(gAudioEffect[gEffectIndex], gParamIndex, gParamValue) < 0)
-                LOG("Avl Test failed\n");
-            break;
          case EFFECT_VIRTUALX:
             ret = create_audio_effect(&gAudioEffect[EFFECT_VIRTUALX], name16[EFFECT_VIRTUALX], EFFECT_VIRTUALX);
             if (ret < 0) {
@@ -2520,16 +1965,6 @@ int main(int argc,char **argv)
             //------------set Virtualx parameters-------------------------------------------
             if (Virtualx_effect_func(gAudioEffect[gEffectIndex], gParamIndex, gParamValue,gParamScale,grange) < 0)
                 LOG("Virtualx Test failed\n");
-            break;
-        case EFFECT_DBX:
-            ret = create_audio_effect(&gAudioEffect[EFFECT_DBX], name16[EFFECT_DBX], EFFECT_DBX);
-            if (ret < 0) {
-                LOG("create EFFECT_DBX effect failed\n");
-                goto Error;
-            }
-            //------------set DBX parameters------------------------------------------------
-            if (DBX_effect_func(gAudioEffect[gEffectIndex], gParamIndex, gParamValue, gmode) < 0)
-                LOG("DBX Test failed\n");
             break;
         default:
             break;
@@ -2559,22 +1994,6 @@ Retry_input:
             if (GetIntData(&gParamValue) < 0)
                 goto Retry_input;
             LOG("EffectIndex:%d, ParamIndex:%d, Paramvalue:%d\n", gEffectIndex, gParamIndex, gParamValue);
-            break;
-        case EFFECT_SRS:
-            //------------get TruSurround parameters-----------------------------------
-            if (gParamIndex == SRS_PARAM_TRUEBASS_GAIN
-                || gParamIndex == SRS_PARAM_DIALOGCLARITY_GAIN
-                || gParamIndex == SRS_PARAM_DEFINITION_GAIN
-                || (gParamIndex >= SRS_PARAM_SURROUND_GAIN
-                && gParamIndex <= SRS_PARAM_OUTPUT_GAIN_COMP)) {
-                if (GetFloatData(&gParamScale) < 0)
-                    goto Retry_input;
-                LOG("EffectIndex:%d, ParamIndex:%d, ParamScale:%f\n", gEffectIndex, gParamIndex, gParamScale);
-            } else {
-                if (GetIntData(&gParamValue) < 0)
-                    goto Retry_input;
-                LOG("EffectIndex:%d, ParamIndex:%d, Paramvalue:%d\n", gEffectIndex, gParamIndex, gParamValue);
-            }
             break;
         case EFFECT_TREBLEBASS:
             //------------get TrebleBass parameters------------------------------------
@@ -2614,12 +2033,6 @@ Retry_input:
                 LOG("EffectIndex:%d, ParamIndex:%d, Paramvalue:%d\n", gEffectIndex, gParamIndex, gParamValue);
             }
             break;
-        case EFFECT_AVL:
-            //------------get Avl parameters-------------------------------------------
-            if (GetIntData(&gParamValue) < 0)
-                goto Retry_input;
-            LOG("EffectIndex:%d, ParamIndex:%d, Paramvalue:%d\n", gEffectIndex, gParamIndex, gParamValue);
-            break;
         case EFFECT_VIRTUALX:
             //------------get Virtualx parameters--------------------------------------
             if ((gParamIndex >= DTS_PARAM_MBHL_BYPASS_GAIN_I32 && gParamIndex <= DTS_PARAM_MBHL_VOLUME_I32)
@@ -2640,22 +2053,6 @@ Retry_input:
                 if (GetFloatData(&gParamScale) < 0)
                     goto Retry_input;
                 LOG("EffectIndex:%d, ParamIndex:%d, ParamScale:%f\n", gEffectIndex, gParamIndex, gParamScale);
-            } else {
-                if (GetIntData(&gParamValue) < 0)
-                    goto Retry_input;
-                LOG("EffectIndex:%d, ParamIndex:%d, Paramvalue:%d\n", gEffectIndex, gParamIndex, gParamValue);
-            }
-            break;
-        case EFFECT_DBX:
-            //------------get DBX parameters-------------------------------------------
-            if (gParamIndex == DBX_SET_MODE) {
-                for (int i = 0; i < 3; i++) {
-                    int mode = 0;
-                    if (GetIntData(&mode) < 0)
-                        goto Retry_input;
-                    gmode[i] = (signed char)mode;
-                    LOG("EffectIndex:%d, ParamIndex:%d, ParamMode:%d\n", gEffectIndex, gParamIndex, (int)gmode[i]);
-                }
             } else {
                 if (GetIntData(&gParamValue) < 0)
                     goto Retry_input;
