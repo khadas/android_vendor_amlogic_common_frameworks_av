@@ -16,10 +16,10 @@
 
 #ifndef ANDROID_HPEQ_API_H_
 #define ANDROID_HPEQ_API_H_
-extern int HPEQ_init_api(void *data);
+extern int HPEQ_init_api(void *data, int eq_band);
 extern int HPEQ_release_api(void);
-extern int HPEQ_reset_api(void);
-extern int HPEQ_process_api(short *in, short *out, int framecount);
-extern int HPEQ_setBand_api(int band, int index);
+extern int HPEQ_reset_api(int bandSum);
+extern int HPEQ_process_api(short *in, short *out, int framecount, int eq_band);
+extern int HPEQ_setBand_api(int band, int index, int eq_band);
 extern int HPEQ_getBand_api(int *band, int index);
 #endif

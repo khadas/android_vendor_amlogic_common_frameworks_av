@@ -46,6 +46,10 @@ extern "C" {
 
 #define MODEL_SUM_DEFAULT_PATH "/mnt/vendor/odm_ext/etc/tvconfig/model/model_sum.ini"
 #define AUDIO_EFFECT_DEFAULT_PATH "/mnt/vendor/odm_ext/etc/tvconfig/audio/AMLOGIC_AUDIO_EFFECT_DEFAULT.ini"
+#define HPEQ_5_BAND 5
+#define HPEQ_7_BAND 7
+#define HPEQ_9_BAND 9
+
 
 // effect_handle_t interface implementation for HPEQ effect
 extern const struct effect_interface_s HPEQInterface;
@@ -72,24 +76,17 @@ enum hpeq_state_e {
 typedef enum {
     HPEQ_PARAM_INVALID = -1,
     HPEQ_PARAM_ENABLE,
+    HPEQ_PARAM_BAND_NUMBER,
     HPEQ_PARAM_EFFECT_MODE,
     HPEQ_PARAM_EFFECT_CUSTOM,
 } HPEQparams;
 
 typedef struct HPEQcfg_s {
-    int band1;
-    int band2;
-    int band3;
-    int band4;
-    int band5;
+    int band[9];
 } HPEQcfg;
 
 typedef struct HPEQcfg_8bit_s {
-    signed char band1;
-    signed char band2;
-    signed char band3;
-    signed char band4;
-    signed char band5;
+    signed char band[9];
 } HPEQcfg_8bit;
 
 typedef struct HPEQdata_s {
@@ -118,13 +115,31 @@ typedef struct HPEQContext_s {
 
 const char *HPEQStatusstr[] = {"Disable", "Enable"};
 
-const int32_t default_usr_cfg[] = {
+const int32_t default_usr_cfg_5_band[] = {
      0,  0,  0,  0,  0,   /* standard */
      3,  5, -3,  5,  0,   /* music */
      0,  3,  3,  0,  0,   /* news */
      2,  6,  6,  2,  3,   /* movie */
      6, -2, -2,  6, -3,   /* game */
      0,  0,  0,  0,  0,   /* user */
+};
+
+const int32_t default_usr_cfg_7_band[] = {
+     0,  0,  0,  0,  0,  0,  0,   /* standard */
+     3,  4,  5,  0, -3,  0,  5,   /* music */
+     0,  0,  3,  3,  3,  0,  0,   /* news */
+     2,  4,  6,  6,  4,  3,  2,   /* movie */
+     6,  2, -2, -2,  0,  3,  3,   /* game */
+     0,  0,  0,  0,  0,  0,  0,   /* user */
+};
+
+const int32_t default_usr_cfg_9_band[] = {
+     0,  0,  0,  0,  0,  0,  0,  0,  0,   /* standard */
+     3,  4,  5,  0, -3, -4,  0,  3,  3,   /* music */
+     0,  0,  3,  3,  3,  0,  0,  0,  0,   /* news */
+     2,  4,  6,  6,  6,  4,  2,  3,  3,   /* movie */
+     6,  2,  0,  0, -2,  0,  2,  2,  3,   /* game */
+     0,  0,  0,  0,  0,  0,  0,  0,  0,   /* user */
 };
 
 #ifdef HPEQ_DEBUG
@@ -288,22 +303,20 @@ int HPEQ_init(HPEQContext *pContext)
     pContext->config.outputCfg.mask = EFFECT_CONFIG_ALL;
 
     /* default band is usr_cfg[(count>>LSR)+1] */
-    data->cfg.band1 = 0/*data->usr_cfg[(count >> LSR) + 1].band1*/;
-    data->cfg.band2 = 0/*data->usr_cfg[(count >> LSR) + 1].band2*/;
-    data->cfg.band3 = 0/*data->usr_cfg[(count >> LSR) + 1].band3*/;
-    data->cfg.band4 = 0/*data->usr_cfg[(count >> LSR) + 1].band4*/;
-    data->cfg.band5 = 0/*data->usr_cfg[(count >> LSR) + 1].band5*/;
+    for (int i = 0; i < 9; i++) {
+        data->cfg.band[i] = 0/*data->usr_cfg[(count >> LSR) + 1].band[i]*/;
+    }
 
-    HPEQ_init_api((void *)data);
+    HPEQ_init_api((void *)data, HPEQ_5_BAND);
 
     ALOGD("%s: sucessful", __FUNCTION__);
 
     return 0;
 }
 
-int HPEQ_reset(HPEQContext *pContext __unused)
+int HPEQ_reset(HPEQContext *pContext __unused, int bandSum)
 {
-    HPEQ_reset_api();
+    HPEQ_reset_api(bandSum);
     return 0;
 }
 
@@ -357,6 +370,22 @@ int HPEQ_getParameter(HPEQContext *pContext, void *pParam, size_t *pValueSize, v
         *(int32_t *) pValue = value;
         ALOGD("%s: Get status -> %s", __FUNCTION__, HPEQStatusstr[value]);
         break;
+    case HPEQ_PARAM_BAND_NUMBER:
+        if (*pValueSize < sizeof(int32_t)) {
+            *pValueSize = 0;
+            return -EINVAL;
+        }
+        value = data->band_num;
+        *(int32_t *) pValue = value;
+        ALOGD("%s: Get band number -> %d", __FUNCTION__, value);
+        if (value == HPEQ_5_BAND) {
+            ALOGD("%s: HPEQ_v1.2-2022/11/10.Five bands are 120HZ, 500HZ, 1.5KKHZ, 5KHz, 10KHZ", __FUNCTION__);
+        } else if (value == HPEQ_7_BAND) {
+            ALOGD("%s: HPEQ_v1.2-2022/11/10.Seven bands are 100HZ, 250HZ, 600HZ, 1KHZ, 2.5KKHZ, 6KHz, 10KHZ", __FUNCTION__);
+        } else if (value == HPEQ_9_BAND) {
+            ALOGD("%s: HPEQ_v1.2-2022/11/10.Nine bands are 100HZ, 250HZ, 500HZ, 800HZ, 1KHZ, 2.5KKHZ, 5KHz, 8KHZ, 10KHZ", __FUNCTION__);
+        }
+        break;
     case HPEQ_PARAM_EFFECT_MODE:
         if (*pValueSize < sizeof(int32_t)) {
             *pValueSize = 0;
@@ -367,15 +396,27 @@ int HPEQ_getParameter(HPEQContext *pContext, void *pParam, size_t *pValueSize, v
         ALOGD("%s: Get Mode -> %d", __FUNCTION__, value);
         break;
     case HPEQ_PARAM_EFFECT_CUSTOM:
-        if (*pValueSize < sizeof(HPEQcfg_8bit_s)) {
+        if (*pValueSize < sizeof(HPEQcfg_8bit_s) || data->usr_cfg == NULL) {
+            ALOGE("%s: value_size = %d, size of HPEQcfg_8bit_s = %d, usr_cfg is %s", __FUNCTION__,
+                *pValueSize, sizeof(HPEQcfg_8bit_s), (data->usr_cfg == NULL) ? "NULL" : "OK");
             *pValueSize = 0;
             return -EINVAL;
         }
-        custom_value.band1 = (signed char)data->usr_cfg[(data->mode_num - 1) * data->band_num];
-        custom_value.band2 = (signed char)data->usr_cfg[(data->mode_num - 1) * data->band_num + 1];
-        custom_value.band3 = (signed char)data->usr_cfg[(data->mode_num - 1) * data->band_num + 2];
-        custom_value.band4 = (signed char)data->usr_cfg[(data->mode_num - 1) * data->band_num + 3];
-        custom_value.band5 = (signed char)data->usr_cfg[(data->mode_num - 1) * data->band_num + 4];
+
+        custom_value.band[0] = (signed char)data->usr_cfg[(data->mode_num - 1) * data->band_num];
+        custom_value.band[1] = (signed char)data->usr_cfg[(data->mode_num - 1) * data->band_num + 1];
+        custom_value.band[2] = (signed char)data->usr_cfg[(data->mode_num - 1) * data->band_num + 2];
+        custom_value.band[3] = (signed char)data->usr_cfg[(data->mode_num - 1) * data->band_num + 3];
+        custom_value.band[4] = (signed char)data->usr_cfg[(data->mode_num - 1) * data->band_num + 4];
+        if (data->band_num == HPEQ_7_BAND || data->band_num == HPEQ_9_BAND) {
+            custom_value.band[5] = (signed char)data->usr_cfg[(data->mode_num - 1) * data->band_num + 5];
+            custom_value.band[6] = (signed char)data->usr_cfg[(data->mode_num - 1) * data->band_num + 6];
+        }
+        if (data->band_num == HPEQ_9_BAND) {
+            custom_value.band[7] = (signed char)data->usr_cfg[(data->mode_num - 1) * data->band_num + 7];
+            custom_value.band[8] = (signed char)data->usr_cfg[(data->mode_num - 1) * data->band_num + 8];
+        }
+
         *(HPEQcfg_8bit_s *) pValue = custom_value;
         for (i = 0; i < data->band_num; i++) {
             ALOGD("%s: Get band[%d] -> %d", __FUNCTION__, i + 1, data->usr_cfg[(data->mode_num - 1) * data->band_num + i]);
@@ -403,6 +444,36 @@ int HPEQ_setParameter(HPEQContext *pContext, void *pParam, void *pValue)
         data->enable = value;
         ALOGD("%s: Set status -> %s", __FUNCTION__, HPEQStatusstr[value]);
         break;
+    case HPEQ_PARAM_BAND_NUMBER:
+        value = *(int32_t *)pValue;
+        if ((HPEQ_5_BAND != value) && (HPEQ_7_BAND != value) && (HPEQ_9_BAND != value)) {
+            ALOGE("%s: incorrect band number %d", __FUNCTION__, value);
+            return -EINVAL;
+        }
+        if (data->band_num < value) {
+            data->usr_cfg = (int *)realloc((void *)data->usr_cfg, data->mode_num * value * (sizeof(int)));
+            if (!data->usr_cfg) {
+                ALOGE("%s: realloc failed", __FUNCTION__);
+                return -EINVAL;
+            } else {
+                ALOGD("%s: realloc success", __FUNCTION__);
+            }
+        }
+        data->band_num = value;
+        if (data->band_num == HPEQ_5_BAND) {
+            memcpy((void *) data->usr_cfg, (void *) &default_usr_cfg_5_band,
+                data->band_num * data->mode_num * sizeof(int));
+        } else if (data->band_num == HPEQ_7_BAND) {
+            memcpy((void *) data->usr_cfg, (void *) &default_usr_cfg_7_band,
+                data->band_num * data->mode_num * sizeof(int));
+        } else if (data->band_num == HPEQ_9_BAND) {
+            memcpy((void *) data->usr_cfg, (void *) &default_usr_cfg_9_band,
+                data->band_num * data->mode_num * sizeof(int));
+        }
+
+        HPEQ_init_api((void *)data, value);
+        ALOGD("%s: Set band num  -> %d", __FUNCTION__, value);
+        break;
     case HPEQ_PARAM_EFFECT_MODE:
         value = *(int32_t *)pValue;
         if (value < 0 || value > data->mode_num) {
@@ -419,18 +490,25 @@ int HPEQ_setParameter(HPEQContext *pContext, void *pParam, void *pValue)
         } else {
             for (i = 0; i < data->band_num; i++) {
                 ALOGD("%s: Set band[%d] -> %d", __FUNCTION__, i + 1, data->usr_cfg[value * data->band_num + i]);
-                HPEQ_setBand_api(data->usr_cfg[data->mode * data->band_num + i], i + 1);
+                HPEQ_setBand_api(data->usr_cfg[data->mode * data->band_num + i], i + 1, data->band_num);
             }
         }
         break;
     case HPEQ_PARAM_EFFECT_CUSTOM:
         custom_value = *(HPEQcfg_8bit_s *)pValue;
-        data->usr_cfg[(data->mode_num - 1) * data->band_num] = (signed int)custom_value.band1;
-        data->usr_cfg[(data->mode_num - 1) * data->band_num + 1] = (signed int)custom_value.band2;
-        data->usr_cfg[(data->mode_num - 1) * data->band_num + 2] = (signed int)custom_value.band3;
-        data->usr_cfg[(data->mode_num - 1) * data->band_num + 3] = (signed int)custom_value.band4;
-        data->usr_cfg[(data->mode_num - 1) * data->band_num + 4] = (signed int)custom_value.band5;
-
+        data->usr_cfg[(data->mode_num - 1) * data->band_num] = (signed int)custom_value.band[0];
+        data->usr_cfg[(data->mode_num - 1) * data->band_num + 1] = (signed int)custom_value.band[1];
+        data->usr_cfg[(data->mode_num - 1) * data->band_num + 2] = (signed int)custom_value.band[2];
+        data->usr_cfg[(data->mode_num - 1) * data->band_num + 3] = (signed int)custom_value.band[3];
+        data->usr_cfg[(data->mode_num - 1) * data->band_num + 4] = (signed int)custom_value.band[4];
+        if (data->band_num == HPEQ_7_BAND || data->band_num == HPEQ_9_BAND) {
+            data->usr_cfg[(data->mode_num - 1) * data->band_num + 5] = (signed int)custom_value.band[5];
+            data->usr_cfg[(data->mode_num - 1) * data->band_num + 6] = (signed int)custom_value.band[6];
+        }
+        if (data->band_num == HPEQ_9_BAND) {
+            data->usr_cfg[(data->mode_num - 1) * data->band_num + 7] = (signed int)custom_value.band[7];
+            data->usr_cfg[(data->mode_num - 1) * data->band_num + 8] = (signed int)custom_value.band[8];
+        }
         if (pContext->modeValue != data->mode_num - 1) {
             // if we change from other mode to "CUSTOM" mode , need to do fade
             needFade = 1;
@@ -440,7 +518,7 @@ int HPEQ_setParameter(HPEQContext *pContext, void *pParam, void *pValue)
         }
 
         pContext->modeValue = data->mode_num - 1;
-        ALOGD("%s: Set Mode -> %d, bUseFade = %d", __FUNCTION__, pContext->modeValue , pContext->bUseFade);
+        ALOGD("%s: Custom Set Mode -> %d, bUseFade = %d", __FUNCTION__, pContext->modeValue , pContext->bUseFade);
         if (pContext->bUseFade && needFade) {
             AudioFade_t *pAudioFade = (AudioFade_t *) & (pContext->gAudFade);
             AudioFadeInit(pAudioFade, fadeLinear, 10, 0);
@@ -448,7 +526,7 @@ int HPEQ_setParameter(HPEQContext *pContext, void *pParam, void *pValue)
         } else {
             for (i = 0; i < data->band_num; i++) {
                 ALOGD("%s: Set band[%d] -> %d", __FUNCTION__, i + 1, data->usr_cfg[(data->mode_num - 1) * data->band_num + i]);
-                HPEQ_setBand_api(data->usr_cfg[(data->mode_num - 1) * data->band_num + i], i + 1);
+                HPEQ_setBand_api(data->usr_cfg[(data->mode_num - 1) * data->band_num + i], i + 1, data->band_num);
             }
         }
     break;
@@ -532,7 +610,7 @@ int HPEQ_process(effect_handle_t self, audio_buffer_t *inBuffer, audio_buffer_t 
                     modeValue = pContext->modeValue;
                     for (i = 0; i < data->band_num; i++) {
                         ALOGD("%s: Set band[%d] -> %d", __FUNCTION__, i + 1, data->usr_cfg[modeValue * data->band_num + i]);
-                        HPEQ_setBand_api(data->usr_cfg[modeValue * data->band_num + i], i + 1);
+                        HPEQ_setBand_api(data->usr_cfg[modeValue * data->band_num + i], i + 1, data->band_num);
                     }
                     mutePCMBuf(pAudFade, in, nSamples);
                 }
@@ -569,7 +647,7 @@ int HPEQ_process(effect_handle_t self, audio_buffer_t *inBuffer, audio_buffer_t 
                 break;
             }
 
-#if 0
+#ifdef HPEQ_DEBUG
             if (getprop_bool("media.audiofade.dump")) {
                 FILE *dump_fp = NULL;
                 dump_fp = fopen("/data/audio_hal/audio_in.pcm", "a+");
@@ -582,9 +660,9 @@ int HPEQ_process(effect_handle_t self, audio_buffer_t *inBuffer, audio_buffer_t 
             }
 #endif
 
-            HPEQ_process_api(in, out, inBuffer->frameCount);
+            HPEQ_process_api(in, out, inBuffer->frameCount, data->band_num);
 
-#if 0
+#ifdef HPEQ_DEBUG
             if (getprop_bool("media.audiofade.dump")) {
                 FILE *dump_fp = NULL;
                 dump_fp = fopen("/data/audio_hal/audio_out.pcm", "a+");
@@ -599,7 +677,7 @@ int HPEQ_process(effect_handle_t self, audio_buffer_t *inBuffer, audio_buffer_t 
 
         } else {
             // original processing
-            HPEQ_process_api(in, out, inBuffer->frameCount);
+            HPEQ_process_api(in, out, inBuffer->frameCount, data->band_num);
         }
     }
     return 0;
@@ -614,9 +692,10 @@ int HPEQ_command(effect_handle_t self, uint32_t cmdCode, uint32_t cmdSize,
         void *pCmdData, uint32_t *replySize, void *pReplyData)
 {
     HPEQContext * pContext = (HPEQContext *)self;
+    HPEQdata *data = &pContext->gHPEQdata;
+
     effect_param_t *p;
     int voffset;
-
     if (pContext == NULL || pContext->state == HPEQ_STATE_UNINITIALIZED) {
         return -EINVAL;
     }
@@ -635,13 +714,15 @@ int HPEQ_command(effect_handle_t self, uint32_t cmdCode, uint32_t cmdSize,
         *(int *) pReplyData = HPEQ_configure(pContext, (effect_config_t *) pCmdData);
         break;
     case EFFECT_CMD_RESET:
-        HPEQ_reset(pContext);
+        HPEQ_reset(pContext, data->band_num);
         break;
     case EFFECT_CMD_ENABLE:
-        if (pReplyData == NULL || replySize == NULL || *replySize != sizeof(int))
+        if (pReplyData == NULL || replySize == NULL || *replySize != sizeof(int)) {
             return -EINVAL;
-        if (pContext->state != HPEQ_STATE_INITIALIZED)
+        }
+        if (pContext->state != HPEQ_STATE_INITIALIZED) {
             return -ENOSYS;
+        }
         pContext->state = HPEQ_STATE_ACTIVE;
         *(int *)pReplyData = 0;
         break;
@@ -673,8 +754,10 @@ int HPEQ_command(effect_handle_t self, uint32_t cmdCode, uint32_t cmdSize,
         if (pCmdData == NULL ||
             (cmdSize != (int)(sizeof(effect_param_t) + sizeof(uint32_t) + sizeof(uint32_t)) &&
             cmdSize != (int)(sizeof(effect_param_t) + sizeof(uint32_t) + sizeof(HPEQcfg_8bit_s)))||
-            pReplyData == NULL || replySize == NULL || *replySize != sizeof(int32_t))
+            pReplyData == NULL || replySize == NULL || *replySize != sizeof(int32_t)) {
+            ALOGE("%s: cmdsize %d effect_param_t size %d", __FUNCTION__, cmdSize, (int)sizeof(effect_param_t));
             return -EINVAL;
+        }
         p = (effect_param_t *)pCmdData;
         if (p->psize != sizeof(uint32_t) && p->vsize != sizeof(HPEQcfg_8bit_s)) {
             *(int32_t *)pReplyData = -EINVAL;
@@ -739,7 +822,7 @@ int HPEQLib_Create(const effect_uuid_t *uuid, int32_t sessionId __unused, int32_
         ALOGE("%s: Load INI File failed, use default param", __FUNCTION__);
         pContext->gHPEQdata.enable = 1;
         pContext->gHPEQdata.mode_num = 6;
-        pContext->gHPEQdata.band_num = 5;
+        pContext->gHPEQdata.band_num = HPEQ_5_BAND;
 
         if (pContext->gHPEQdata.usr_cfg == NULL) {
             pContext->gHPEQdata.usr_cfg = (int *)calloc(pContext->gHPEQdata.band_num * pContext->gHPEQdata.mode_num, sizeof(int));
@@ -748,8 +831,15 @@ int HPEQLib_Create(const effect_uuid_t *uuid, int32_t sessionId __unused, int32_
                 return -EINVAL;
             }
         }
-        memcpy((void *) pContext->gHPEQdata.usr_cfg, (void *) &default_usr_cfg,
-            pContext->gHPEQdata.band_num * pContext->gHPEQdata.mode_num * sizeof(int));
+        if (pContext->gHPEQdata.band_num == HPEQ_5_BAND) {
+            memcpy((void *) pContext->gHPEQdata.usr_cfg, (void *) &default_usr_cfg_5_band,
+                pContext->gHPEQdata.band_num * pContext->gHPEQdata.mode_num * sizeof(int));
+        }
+
+        /*for (int i = 0; i < pContext->gHPEQdata.band_num * 6; i++) {
+            ALOGD("%s: default i: %d , usr cfg: %d  ", __FUNCTION__, i, pContext->gHPEQdata.usr_cfg[i]);
+        }*/
+
     }
 
     pContext->itfe = &HPEQInterface;
