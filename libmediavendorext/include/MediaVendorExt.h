@@ -28,6 +28,8 @@
 
 namespace android {
 
+extern const int64_t kUnknownPTS;
+
 /*
  * Common delegate to the classes in libstagefright
  */

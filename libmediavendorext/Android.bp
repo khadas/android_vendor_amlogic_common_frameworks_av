@@ -90,6 +90,20 @@ cc_library_static {
          "MediaVendorExt.cpp",
     ],
 
+    apex_available: [
+        "//apex_available:platform",
+        "com.amlogic.mediaextractor",
+    ],
+
+    include_dirs: [
+        "frameworks/av/media/libmedia/include",
+        "system/libhidl/transport/token/1.0/utils/include",
+        "frameworks/av/media/ndk/include",
+        "frameworks/native/libs/binder/include",
+        "frameworks/av/include",
+        "frameworks/av/media/libaudioclient/include",
+        "hardware/amlogic/media/ammediaext",
+    ],
     shared_libs: [
          "libhidlbase",
          "liblog",
@@ -105,22 +119,6 @@ cc_library_static {
          "android.hidl.memory@1.0",
          "libstagefright_foundation",
          "libstagefright_omx",
-    ],
-
-    header_libs: [
-        "av-headers",
-        "libaudioclient_headers",
-        "libammediaext-headers",
-        "libmedia_headers",
-        "libstagefright_headers",
-        "libstagefright_headers",
-        "media_ndk_headers",
-        "media_plugin_headers",
-    ],
-
-    export_header_lib_headers: [
-        "media_plugin_headers",
-        "libstagefright_headers",
     ],
 
     export_include_dirs: [
