@@ -75,6 +75,9 @@ extern "C" {
 //Value range of data type char: -128 to +127, 256 in total
 #define CHAR_TOTAL_NUM (256)
 
+#define ENABLE_DAPV2 1
+#define DISABLE_DAPV2 0
+
 extern const struct effect_interface_s DAPV2Interface;
 
 // DAP effect TYPE: 34033483-c5e9-4ff6-8b6b-0002a5d5c51b
@@ -1231,8 +1234,11 @@ int DAPV2Lib_Create(const effect_uuid_t *uuid, int32_t sessionId __unused, int32
     *pHandle = (effect_handle_t)pContext;
 
     pContext->state = DAPV2_STATE_INITIALIZED;
-
     ALOGD("%s: %p", __FUNCTION__, pContext);
+
+    char tempbuf[BUFFER_MAX_LENGTH] = {0};
+    sprintf(tempbuf, "dap_ui_status=%d", ENABLE_DAPV2);
+    setParameters(String8(tempbuf));
 
     return 0;
 }
@@ -1248,6 +1254,10 @@ int DAPV2Lib_Release(effect_handle_t handle)
     pContext->state = DAPV2_STATE_UNINITIALIZED;
 
     delete pContext;
+
+    char tempbuf[BUFFER_MAX_LENGTH] = {0};
+    sprintf(tempbuf, "dap_ui_status=%d", DISABLE_DAPV2);
+    setParameters(String8(tempbuf));
 
     return 0;
 }
