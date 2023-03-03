@@ -1522,8 +1522,9 @@ int GetIntData (int *data)
 {
     int status = scanf("%d", data);
     if (status == 0) {
-        scanf("%*s");
-        LOG("Error input! Pls Retry!\n");
+        int status_temp = scanf("%*s");
+        if (status_temp < 0)
+            LOG("Erorr input! Pls Retry!\n");
         return -1;
     }
     return 0;
@@ -1533,8 +1534,9 @@ int GetFloatData (float *data)
 {
     int status = scanf("%f", data);
     if (status == 0) {
-        scanf("%*s");
-        LOG("Error input! Pls Retry!\n");
+        int status_temp = scanf("%*s");
+        if (status_temp < 0)
+            LOG("Erorr input! Pls Retry!\n");
         return -1;
     }
     return 0;
@@ -1781,7 +1783,7 @@ int main(int argc,char **argv)
 {
     int i;
     int ret = -1;
-    int gEffectIndex = -1;
+    int gEffectIndex = 0;
     int gParamIndex = 0;
     int gParamValue = 0;
     float gParamScale = 0.0f;
@@ -1846,7 +1848,7 @@ int main(int argc,char **argv)
             for (int i = 0; i < 9; i++) {
                 int ParamBand = 0;
                 sscanf(argv[i + 3], "%d", &ParamBand);
-                gParamBand[i] = (char)ParamBand;
+                gParamBands[i] = (char)ParamBand;
                 LOG("EffectIndex:%d, ParamIndex:%d, ParamBand:%d\n", gEffectIndex, gParamIndex, (int)gParamBands[i]);
             }
         } else {

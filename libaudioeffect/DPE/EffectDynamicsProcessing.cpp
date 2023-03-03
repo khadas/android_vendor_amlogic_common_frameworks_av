@@ -1005,8 +1005,7 @@ int DP_getParameter(DynamicsProcessingContext *pContext,
 //              eqBand.getGain()};
         const int32_t channel = params[1];
         const int32_t band = params[2];
-        int eqCommand = (command == DP_PARAM_PRE_EQ_BAND ? DP_PARAM_PRE_EQ :
-                (command == DP_PARAM_POST_EQ_BAND ? DP_PARAM_POST_EQ : -1));
+        int eqCommand = (command == DP_PARAM_PRE_EQ_BAND ? DP_PARAM_PRE_EQ : DP_PARAM_POST_EQ);
 
         dp_fx::DPEqBand *pEqBand = DP_getEqBand(pContext, channel, eqCommand, band);
         if (pEqBand == NULL) {
@@ -1328,8 +1327,7 @@ int DP_setParameter(DynamicsProcessingContext *pContext,
                 (command == DP_PARAM_PRE_EQ_BAND ? "preEqBand" : "postEqBand"), channel, band,
                 enabled, cutoffFrequency, gain);
 
-        int eqCommand = (command == DP_PARAM_PRE_EQ_BAND ? DP_PARAM_PRE_EQ :
-                (command == DP_PARAM_POST_EQ_BAND ? DP_PARAM_POST_EQ : -1));
+        int eqCommand = (command == DP_PARAM_PRE_EQ_BAND ? DP_PARAM_PRE_EQ : DP_PARAM_POST_EQ);
         dp_fx::DPEq *pEq = DP_getEq(pContext, channel, eqCommand);
         if (pEq == NULL) {
             ALOGE("%s set PARAM_*_EQ_BAND invalid channel %d or command %d", __func__, channel,

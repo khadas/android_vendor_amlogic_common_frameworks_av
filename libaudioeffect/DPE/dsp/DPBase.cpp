@@ -256,7 +256,8 @@ void DPBase::init(uint32_t channelCount, bool preEqInUse, uint32_t preEqBandCoun
 }
 
 DPChannel* DPBase::getChannel(uint32_t channelIndex) {
-    if (!mInitialized || channelIndex < 0 || channelIndex >= mChannel.size()) {
+    if (!mInitialized || channelIndex >= mChannel.size()) {
+        ALOGV("DPBase::getChannel  channelIndex %u", channelIndex);
         return NULL;
     }
     return & mChannel[channelIndex];

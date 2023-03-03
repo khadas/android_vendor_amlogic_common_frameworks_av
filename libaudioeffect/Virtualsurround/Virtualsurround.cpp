@@ -193,6 +193,7 @@ int Virtualsurround_init(VirtualsurroundContext *pContext) {
             if (CS_MemTab.Region[i].pBaseAddress == LVM_NULL) {
                 ALOGV("\tLVM_ERROR :LvmBundle_init CreateInstance Failed to allocate %d"
                     " bytes for region %u\n", CS_MemTab.Region[i].Size, i );
+                pthread_mutex_unlock(&audio_vir_mutex);
                 return LVCS_NULLADDRESS;
             } else {
                 ALOGV("\tLvmBundle_init CreateInstance allocated %d"
@@ -298,6 +299,7 @@ int Virtualsurround_setParameter(VirtualsurroundContext *pContext, void *pParam,
             break;
         default:
             ALOGE("%s: unknown param %08x", __FUNCTION__, param);
+            pthread_mutex_unlock(&audio_vir_mutex);
             return -EINVAL;
     }
     return 0;
