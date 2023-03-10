@@ -46,6 +46,9 @@ extern "C" {
 
 #include "../Utility/LibAudioEffect.h"
 
+#define MODEL_SUM_DEFAULT_PATH "/mnt/vendor/odm_ext/etc/tvconfig/model/model_sum.ini"
+#define AUDIO_EFFECT_DEFAULT_PATH "/mnt/vendor/odm_ext/etc/tvconfig/audio/AUDIO_EFFECT.ini"
+
 #define MAX_BAND_VALUE 20
 //The total number of dolby_dap_profile_params is 7
 #define DAP_DOLBY_PROFILE_NUM_MAX 7
