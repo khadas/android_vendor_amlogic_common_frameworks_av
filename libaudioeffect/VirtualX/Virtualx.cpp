@@ -37,19 +37,31 @@
 #include <cutils/properties.h>
 #include <hardware/audio_effect.h>
 
+#include "aml_android_hidl_utils.h"
 #include "IniParser.h"
 #include "Virtualx.h"
 
+using namespace android;
+
+//#define DEBUG_VX
+
 extern "C" {
 
+#include "../Utility/LibAudioEffect.h"
 #include "../Utility/AudioFade.h"
 #include "aml_volume_utils.h"
 
-#define MODEL_SUM_DEFAULT_PATH "/mnt/vendor/odm_ext/etc/tvconfig/model/model_sum.ini"
-
-#define DTS_VIRTUALX_FRAME_SIZE 256
+#define MODEL_NAME_DEFAULT "DEFAULT"
+#define VALUE_MAX 100
+#define DTS_VIRTUALX_MAX_IN_CHANNELS     ( 12 )
+#define DTS_VIRTUALX_MAX_OUT_CHANNELS    ( 2 )
+#define DTS_VIRTUALX_FRAME_SIZE          ( 256 )
 #define FXP32(val, x) (int32_t)(val * ((int64_t)1L << (32 - x)))
 #define FXP16(val, x) (int32_t)(val * (1L << (16 - x)))
+#define INT32P(val, x) (float)((double)val / (double)((int64_t)1L << (32 - x)))
+#define INT16P(val, x) (float)((double)val / (double)(1L << (16 - x)))
+#define Clip(acc,min,max) ((acc) > max ? max : ((acc) < min ? min : (acc)))
+
 #define GAIN_MAX 1073741824
 #define GAIN_MIN 1073742
 #define MAX(acc, max) ((acc) = (acc) > max ? max : (acc))
@@ -97,8 +109,8 @@ typedef struct Virtualxapi_s {
     int (*getvxlib1_inmode)(int32_t *value);
     int (*setvxlib1_outmode)(int32_t value);
     int (*getvxlib1_outmode)(int32_t *value);
-    int (*setvxlib1_headroomgain)(int32_t value);
-    int (*getvxlib1_headroomgain)(int32_t *value);
+    int (*setvxlib1_heardroomgain)(int32_t value);
+    int (*getvxlib1_heardroomgain)(int32_t *value);
     int (*setvxlib1_procoutgain)(int32_t value);
     int (*getvxlib1_procoutgain)(int32_t *value);
     int (*settsx_enable)(int32_t value);
@@ -173,8 +185,8 @@ typedef struct Virtualxapi_s {
     int (*getmbhl_fastattack)(int32_t *value);
     int (*setmbhl_fastrelease)(int32_t value);
     int (*getmbhl_fastrelease)(int32_t *value);
-    int (*setmbhl_slowattack)(int32_t value);
-    int (*getmbhl_slowattack)(int32_t *value);
+    int (*setmbhl_slowattrack)(int32_t value);
+    int (*getmbhl_slowattrack)(int32_t *value);
     int (*setmbhl_slowrelease)(int32_t value);
     int (*getmbhl_slowrelease)(int32_t *value);
     int (*setmbhl_delay)(int32_t value);
@@ -187,8 +199,8 @@ typedef struct Virtualxapi_s {
     int (*getmbhl_lowcross)(int32_t *value);
     int (*setmbhl_crossmid)(int32_t value);
     int (*getmbhl_crossmid)(int32_t *value);
-    int (*setmbhl_compattack)(int32_t value);
-    int (*getmbhl_compattack)(int32_t *value);
+    int (*setmbhl_compattrack)(int32_t value);
+    int (*getmbhl_compattrack)(int32_t *value);
     int (*setmbhl_lowrelease)(int32_t value);
     int (*getmbhl_lowrelease)(int32_t *value);
     int (*setmbhl_complowratio)(int32_t value);
@@ -220,18 +232,20 @@ typedef struct Virtualxapi_s {
     int (*settruvolume_ctrpreset)(int32_t value);
     int (*gettruvolume_ctrpreset)(int32_t *value);
     int (*setlc_inmode)(int32_t value);
-    int (*settbhd_FilterDesign)(int32_t spksize,float basslvl, float hpratio,float extbass);
-    int (*setmbhl_FilterDesign)(float lowCrossFreq,float midCrossFreq);
+    int (*getlc_inmode)(int32_t *value);
+    int (*settbhd_FilterDesign)(int32_t spksize, int32_t basslvl, int32_t hpratio, int32_t extbass);
+    int (*setmbhl_FilterDesign)(int32_t lowCrossFreq, int32_t midCrossFreq);
     int (*seteq_enable)(int32_t value);
     int (*geteq_enable)(int32_t *value);
     int (*seteq_discard)(int32_t value);
+    int (*geteq_discard)(int32_t *value);
     int (*seteq_inputG)(int32_t value);
     int (*geteq_inputG)(int32_t *value);
     int (*seteq_outputG)(int32_t value);
     int (*geteq_outputG)(int32_t *value);
     int (*seteq_bypassG)(int32_t value);
     int (*geteq_bypassG)(int32_t *value);
-    int (*seteq_band)(int32_t value,void *pValue);
+    int (*seteq_band)(int32_t value, void *pValue);
 } Virtualxapi;
 
 typedef struct vxlib_param_s {
@@ -274,6 +288,8 @@ typedef struct aeq_param_s {
     float      aeq_bypassgain;
     int32_t    aeq_bandnum;
     int32_t    aeq_fc[12];
+    float      aeq_Q[12];
+    float      aeq_gain[12];
 } aeq_param;
 
 typedef struct tbhdx_param_s {
@@ -283,7 +299,10 @@ typedef struct tbhdx_param_s {
     float      temporal_gain;
     float      max_gain;
     int32_t    hpfo;//high pass filter order
-    int32_t    highpass_enble;
+    int32_t    highpass_enable;
+    int32_t    custom_spksize;      //custom design
+    float      custom_hpratio;      //custom design
+    float      custom_extbass;      //custom design
 } tbhdx_param;
 
 typedef struct mbhl_param_s {
@@ -319,6 +338,8 @@ typedef struct mbhl_param_s {
     float      mbhl_highratio;//Compressor high ratio
     float      mbhl_highthreshold;//Compressor high threshold
     float      mbhl_highmakegain;//Compressor high makeupgain
+    int32_t    mbhl_lowcrossfreq;   //custom design
+    int32_t    mbhl_midcrossfreq;   //custom design
 } mbhl_param;
 
 typedef struct Truvolume_param_s {
@@ -334,11 +355,15 @@ typedef struct TS_cfg_s {
 } TS_cfg;
 
 static TS_cfg default_TS_cfg_on {
-    {1,0,0,1.0,1.0,1.3,1.0,1.3,0,0,0},{0,0.1},{1,0,5,0.005,0.3,4,1},
+    {1,1,0,1.0,1.0,1.0,1.0,1.0,0,0,1},
+    {1,0.4},
+    {1,0,2,0.3339,0.3,4,1,120,0.5,0.8},
 };
 
 static TS_cfg default_TS_cfg_off {
-    {1,0,0,1.0,0.5,1.3,1.0,1.3,0,0,0},{0,0.1},{0,0,5,0.005,0.3,4,1},
+    {1,1,0,1.0,1.0,1.0,1.0,1.0,0,0,1},
+    {0,0.4},
+    {0,0,2,0.3339,0.3,4,1,120,0.5,0.8},
 };
 
 typedef struct DC_cfg_s {
@@ -346,16 +371,17 @@ typedef struct DC_cfg_s {
 } DC_cfg;
 
 static DC_cfg default_DC_cfg_off {
-    0,0.0,
+    0,0.4,
 };
 
 static DC_cfg default_DC_cfg_low {
-    1,0.2,
+    1,0.15,
 };
 
 static DC_cfg default_DC_cfg_high {
-    1,0.4,
+    1,0.3,
 };
+
 
 #define TS_MODE_MUM     2
 #define DC_MODE_MUM     3
@@ -368,8 +394,10 @@ typedef struct Virtualxcfg_s {
 } Virtualxcfg;
 
 static Virtualxcfg default_Virtualxcfg {
-    {1,0,0,1.0,1.0},{1,1.0,0.0625,1.0,100,0,1.0,1.4,1.0,1.0,5,50,500,500,8,20,0,7,15,5,250,4.0,0.501,1.0,250,4.0,0.501,1.0,250,4.0,0.501,1.0,},
-    {0,-10,0},{1,0,1.0,1.0,1.0,5,{100,300,1000,3000,10000}},
+    {1,0,0,1.0,1.0},
+    {1,1.0,1.0,1.0,100,0,1.0,1.0,1.0,1.0,5,50,500,500,8,20,0,7,15,5,250,4.0,0.501,1.0,250,4.0,0.501,1.0,250,4.0,0.501,1.0,300,5000},
+    {1,-24,0},
+    {1,0,1.0,1.0,1.0,5,{100,300,1000,3000,10000},{1.0f,1.0f,1.0f,1.0f,1.0f},{0,0,0,0,0}},
 };
 
 typedef struct vxdata_s {
@@ -394,14 +422,19 @@ typedef struct vxdata_s {
         int32_t    vxdialogclarity_level;
         int32_t    vxdefinition_enable;
         int32_t    vxdefinition_level;
+        /* TBHD */
         int32_t    tbhdx_enable;
         int32_t    monomode_enable;
         int32_t    speaker_size;
         int32_t    temporal_gain;
         int32_t    max_gain;
         int32_t    hpfo;//high pass filter order
-        int32_t    highpass_enble;
+        int32_t    highpass_enable;
         int32_t    tbhdx_processdiscard;
+        int32_t    custom_spksize;      //custom design
+        int32_t    custom_hpratio;      //custom design
+        int32_t    custom_extbass;      //custom design
+        /* MBHL */
         int32_t    mbhl_enable;
         int32_t    mbhl_bypassgain;
         int32_t    mbhl_reflevel;
@@ -435,9 +468,13 @@ typedef struct vxdata_s {
         int32_t    mbhl_highthreshold;//Compressor high threshold
         int32_t    mbhl_highmakegain;//Compressor high makeupgain
         int32_t    mbhl_processdiscard;
+        int32_t    mbhl_lowcrossfreq;   //custom design
+        int32_t    mbhl_midcrossfreq;   //custom design
+        /* Truvolume */
         int32_t    Truvolume_enable;
         int32_t    targetlevel;
         int32_t    preset;
+        /* AEQ */
         int32_t    aeq_enable;
         int32_t    aeq_discard;
         int32_t    aeq_inputgain;
@@ -445,6 +482,8 @@ typedef struct vxdata_s {
         int32_t    aeq_bypassgain;
         int32_t    aeq_bandnum;
         int32_t    aeq_fc[12];
+        float      aeq_Q[12];
+        float      aeq_gain[12];
     };
     int            enable;
     Virtualxcfg    vxcfg;
@@ -452,7 +491,6 @@ typedef struct vxdata_s {
     DC_cfg         DC_usr_cfg[DC_MODE_MUM];
     int            dialogclarity_mode;
     int            surround_mode;
-    int            latency;
 } vxdata;
 
 typedef struct vxContext_s {
@@ -462,22 +500,22 @@ typedef struct vxContext_s {
     void                            *gVXLibHandler;
     vxdata                          gvxdata;
     Virtualxapi                     gVirtualxapi;
-    int32_t                         sTempBuffer[12][256];
-    int32_t                         TempBuffer[12][256];
-    int32_t                         *ppMappedInCh[12];
-    int32_t                         *ppMappedOutCh[12];
-    float                           lowcrossfreq;
-    float                           midcrossfreq;
-    int32_t                         spksize;
-    float                           hpratio;
-    float                           extbass;
+    int32_t                         sTempBuffer[DTS_VIRTUALX_MAX_IN_CHANNELS][DTS_VIRTUALX_FRAME_SIZE];
+    int32_t                         TempBuffer[DTS_VIRTUALX_MAX_IN_CHANNELS][DTS_VIRTUALX_FRAME_SIZE];
+    int32_t                         *ppMappedInCh[DTS_VIRTUALX_MAX_IN_CHANNELS];
+    int32_t                         *ppMappedOutCh[DTS_VIRTUALX_MAX_IN_CHANNELS];
     int32_t                         ch_num;
-    int32_t                         samplecounter;
+    int16_t                         left_bytes;
+    /*vx process one block 256 frames,framessize (2 bytes*6ch )*/
+    int16_t                         left_pBuffer[256 * 4 * 3];
+    int16_t                         left_process_bytes;
+    int16_t                         left_process_pBuffer[256 * 4];
 } vxContext;
 
 const char *VXStatusstr[] = {"Disable", "Enable"};
 const char *VXDialogClarityModestr[DC_MODE_MUM] = {"OFF", "LOW", "HIGH"};
-const char *VXSurroundModestr[TS_MODE_MUM] = {"ON", "OFF"};
+const char *VXSurroundModestr[TS_MODE_MUM] = {"OFF", "ON"};
+static int dump(vxContext *pContext);
 
 static int Virtualx_get_model_name(char *model_name, int size)
 {
@@ -664,19 +702,29 @@ static int Virtualx_parse_surround(TS_cfg *TS_param, const char *buffer)
     if (Rch == NULL) {
         goto error;
     }
-    TS_param->tbhdx.highpass_enble = atoi(Rch);
+    TS_param->tbhdx.highpass_enable = atoi(Rch);
+    //default custom design
+    TS_param->tbhdx.custom_spksize = 120;
+    TS_param->tbhdx.custom_hpratio = 0.5;
+    TS_param->tbhdx.custom_extbass = 0.8;
     return 0;
 error:
     ALOGE("%s: TruSurround Parse failed", __FUNCTION__);
     return -1;
 }
 
-static int AEQ_parse_fc_config(vxContext *pContext, int bandnum, const char *buffer)
+static int AEQ_parse_param_config(vxContext *pContext, int bandnum, IniParser* pIniParser)
 {
     int i;
-    char *Rch = (char *)buffer;
+    char *Rch = NULL;
     vxdata *data = &pContext->gvxdata;
+    const char *ini_value = NULL;
 
+    ini_value = pIniParser->GetString("Virtualx", "fc", "");
+    if (ini_value == NULL || bandnum <= 0 || bandnum > 12)
+        return -1;
+
+    Rch = (char *)ini_value;
     for (i = 0; i < bandnum; i++) {
         if (i == 0)
             Rch = strtok(Rch, ",");
@@ -689,6 +737,43 @@ static int AEQ_parse_fc_config(vxContext *pContext, int bandnum, const char *buf
         data->vxcfg.eqparam.aeq_fc[i] = atoi(Rch);
         ALOGD("data->vxcfg.eqparam.aeq_fc[%d] is %d",i,data->vxcfg.eqparam.aeq_fc[i]);
     }
+
+    ini_value = pIniParser->GetString("Virtualx", "Q", "");
+    if (ini_value == NULL)
+        return -1;
+
+    Rch = (char *)ini_value;
+    for (i = 0; i < bandnum; i++) {
+        if (i == 0)
+            Rch = strtok(Rch, ",");
+        else
+            Rch = strtok(NULL, ",");
+        if (Rch == NULL) {
+            ALOGE("%s: Config Parse failed, using default config", __FUNCTION__);
+            return -1;
+        }
+        data->vxcfg.eqparam.aeq_Q[i] = atof(Rch);
+        ALOGD("data->vxcfg.eqparam.aeq_Q[%d] is %f",i,data->vxcfg.eqparam.aeq_Q[i]);
+    }
+
+    ini_value = pIniParser->GetString("Virtualx", "gain", "");
+    if (ini_value == NULL)
+        return -1;
+
+    Rch = (char *)ini_value;
+    for (i = 0; i < bandnum; i++) {
+        if (i == 0)
+            Rch = strtok(Rch, ",");
+        else
+            Rch = strtok(NULL, ",");
+        if (Rch == NULL) {
+            ALOGE("%s: Config Parse failed, using default config", __FUNCTION__);
+            return -1;
+        }
+        data->vxcfg.eqparam.aeq_gain[i] = atof(Rch);
+        ALOGD("data->vxcfg.eqparam.aeq_gain[%d] is %f",i,data->vxcfg.eqparam.aeq_gain[i]);
+    }
+
     return 0;
 }
 
@@ -700,6 +785,7 @@ static int Virtualx_load_ini_file(vxContext *pContext)
     const char *ini_value = NULL;
     vxdata *data = &pContext->gvxdata;
     IniParser* pIniParser = NULL;
+
     if (Virtualx_get_ini_file(ini_name, sizeof(ini_name)) < 0)
         goto error;
     pIniParser = new IniParser();
@@ -711,14 +797,14 @@ static int Virtualx_load_ini_file(vxContext *pContext)
     if (ini_value == NULL)
         goto error;
 
-    //ALOGD("%s: enable -> %s", __FUNCTION__, ini_value);
     data->enable = atoi(ini_value);
     if (data->enable == 0) {
         pContext->ch_num = 2;
     }
+    ALOGD("%s: enable -> %d", __FUNCTION__, data->enable);
 
     //virtuallibx parse
-    ini_value =  pIniParser->GetString("Virtualx", "virtuallibx", "NULL");
+    ini_value =  pIniParser->GetString("Virtualx", "virtuallibx", "");
     if (ini_value == NULL)
         goto error;
     Rch = (char *)ini_value;
@@ -751,41 +837,41 @@ static int Virtualx_load_ini_file(vxContext *pContext)
         goto error;
     }
     data->vxcfg.vxlib.output_gain = atof(Rch);
-    //ALOGD("vxlib.output_gain is %f",data->vxcfg.vxlib.output_gain);
+    //ALOGD("vxlib.output_gain is %d",data->vxcfg.vxlib.output_gain);
 
     //trusurroundx parse dialogClarity parse Trubass HDX parse
-    ini_value =  pIniParser->GetString("Virtualx", "surround_mode_on", "NULL");
+    ini_value =  pIniParser->GetString("Virtualx", "surround_mode_off", "");
     if (ini_value == NULL)
         goto error;
     if (Virtualx_parse_surround(&data->TS_usr_cfg[0],ini_value) < 0)
         goto error;
 
-    ini_value =  pIniParser->GetString("Virtualx", "surround_mode_off", "NULL");
+    ini_value =  pIniParser->GetString("Virtualx", "surround_mode_on", "");
     if (ini_value == NULL)
         goto error;
     if (Virtualx_parse_surround(&data->TS_usr_cfg[1],ini_value) < 0)
         goto error;
     //dialog clarity parse
-    ini_value =  pIniParser->GetString("Virtualx", "dialogclarity_mode_off", "NULL");
+    ini_value =  pIniParser->GetString("Virtualx", "dialogclarity_mode_off", "");
     if (ini_value == NULL)
         goto error;
     if (Virtualx_parse_dialogclarity(&data->DC_usr_cfg[0],ini_value) < 0)
         goto error;
 
-    ini_value =  pIniParser->GetString("Virtualx", "dialogclarity_mode_low", "NULL");
+    ini_value =  pIniParser->GetString("Virtualx", "dialogclarity_mode_low", "");
     if (ini_value == NULL)
         goto error;
     if (Virtualx_parse_dialogclarity(&data->DC_usr_cfg[1],ini_value) < 0)
         goto error;
 
-    ini_value =  pIniParser->GetString("Virtualx", "dialogclarity_mode_high", "NULL");
+    ini_value =  pIniParser->GetString("Virtualx", "dialogclarity_mode_high", "");
     if (ini_value == NULL)
         goto error;
     if (Virtualx_parse_dialogclarity(&data->DC_usr_cfg[2],ini_value) < 0)
         goto error;
 
     //mbhl parse
-    ini_value =  pIniParser->GetString("Virtualx", "mbhl", "NULL");
+    ini_value =  pIniParser->GetString("Virtualx", "mbhl", "");
     if (ini_value == NULL)
         goto error;
     Rch = (char *)ini_value;
@@ -963,8 +1049,12 @@ static int Virtualx_load_ini_file(vxContext *pContext)
     data->vxcfg.mbhl.mbhl_highmakegain = atof(Rch);
     //ALOGD("mbhl_highmakegain is %d",data->vxcfg.mbhl.mbhl_highmakegain);
 
+    //default custom design
+    data->vxcfg.mbhl.mbhl_lowcrossfreq = 300;
+    data->vxcfg.mbhl.mbhl_midcrossfreq = 5000;
+
     // truvolume parse
-    ini_value =  pIniParser->GetString("Virtualx", "truvolume", "NULL");
+    ini_value =  pIniParser->GetString("Virtualx", "truvolume", "");
     if (ini_value == NULL)
          goto error;
     Rch = (char *)ini_value;
@@ -986,7 +1076,7 @@ static int Virtualx_load_ini_file(vxContext *pContext)
     }
     data->vxcfg.Truvolume.preset = atoi(Rch);
    // ALOGD("Truvolume.preset is %d",data->vxcfg.Truvolume.preset);
-    ini_value =  pIniParser->GetString("Virtualx", "aeq", "NULL");
+    ini_value =  pIniParser->GetString("Virtualx", "aeq", "");
     if (ini_value == NULL)
          goto error;
     Rch = (char *)ini_value;
@@ -1017,28 +1107,20 @@ static int Virtualx_load_ini_file(vxContext *pContext)
     data->vxcfg.eqparam.aeq_bypassgain = atof(Rch);
     ini_value =  pIniParser->GetString("Virtualx", "aeq_bandnum", "5");
     if (ini_value == NULL)
-     goto error;
+        goto error;
     data->vxcfg.eqparam.aeq_bandnum = atoi(ini_value);
     //ALOGD("aeq_bandnum  is %d",data->vxcfg.eqparam.aeq_bandnum);
-    ini_value =  pIniParser->GetString("Virtualx", "fc", "NULL");
-    if (ini_value == NULL)
-        goto error;
-    result = AEQ_parse_fc_config(pContext, data->vxcfg.eqparam.aeq_bandnum, ini_value);
+
+    result = AEQ_parse_param_config(pContext, data->vxcfg.eqparam.aeq_bandnum, pIniParser);
     if (result != 0)
         goto error;
-    ini_value =  pIniParser->GetString("Virtualx", "latency", "2648");
-    if (ini_value == NULL)
-        goto error;
-    data->latency = atoi(ini_value);
-    //ALOGD("data->latency is %d",data->latency);
-
-    result = 0;
 
 error:
+    /* if parser ini failed, use default value */
     ALOGD("%s: %s", __FUNCTION__, result == 0 ? "sucessful" : "failed");
     delete pIniParser;
     pIniParser = NULL;
-    return result;
+    return 0;
 }
 
 static int Virtualx_load_lib(vxContext *pContext)
@@ -1108,14 +1190,14 @@ static int Virtualx_load_lib(vxContext *pContext)
         ALOGE("%s: find func getvxlib1_outmode failed\n", __FUNCTION__);
         goto Error;
     }
-    pContext->gVirtualxapi.setvxlib1_headroomgain= (int (*)(int32_t))dlsym(pContext->gVXLibHandler, "setvxlib1_heardroomgain");
-    if (!pContext->gVirtualxapi.setvxlib1_headroomgain) {
-        ALOGE("%s: find func setvxlib1_headroomgain() failed\n", __FUNCTION__);
+    pContext->gVirtualxapi.setvxlib1_heardroomgain= (int (*)(int32_t))dlsym(pContext->gVXLibHandler, "setvxlib1_heardroomgain");
+    if (!pContext->gVirtualxapi.setvxlib1_heardroomgain) {
+        ALOGE("%s: find func setvxlib1_heardroomgain() failed\n", __FUNCTION__);
         goto Error;
     }
-    pContext->gVirtualxapi.getvxlib1_headroomgain = (int (*)(int32_t*))dlsym(pContext->gVXLibHandler, "getvxlib1_heardroomgain");
-    if (!pContext->gVirtualxapi.getvxlib1_headroomgain) {
-        ALOGE("%s: find func getvxlib1_headroomgain() failed\n", __FUNCTION__);
+    pContext->gVirtualxapi.getvxlib1_heardroomgain = (int (*)(int32_t*))dlsym(pContext->gVXLibHandler, "getvxlib1_heardroomgain");
+    if (!pContext->gVirtualxapi.getvxlib1_heardroomgain) {
+        ALOGE("%s: find func getvxlib1_heardroomgain() failed\n", __FUNCTION__);
         goto Error;
     }
     pContext->gVirtualxapi.setvxlib1_procoutgain = (int (*)(int32_t))dlsym(pContext->gVXLibHandler, "setvxlib1_procoutgain");
@@ -1490,14 +1572,14 @@ static int Virtualx_load_lib(vxContext *pContext)
         ALOGE("%s: find func getmbhl_fastrelease() failed\n", __FUNCTION__);
         goto Error;
     }
-    pContext->gVirtualxapi.setmbhl_slowattack = (int (*)(int32_t))dlsym(pContext->gVXLibHandler, "setmbhl_slowattrack");
-    if (!pContext->gVirtualxapi.setmbhl_slowattack) {
-        ALOGE("%s: find func setmbhl_slowattack() failed\n", __FUNCTION__);
+    pContext->gVirtualxapi.setmbhl_slowattrack = (int (*)(int32_t))dlsym(pContext->gVXLibHandler, "setmbhl_slowattrack");
+    if (!pContext->gVirtualxapi.setmbhl_slowattrack) {
+        ALOGE("%s: find func setmbhl_slowattrack() failed\n", __FUNCTION__);
         goto Error;
     }
-    pContext->gVirtualxapi.getmbhl_slowattack = (int (*)(int32_t*))dlsym(pContext->gVXLibHandler, "getmbhl_slowattrack");
-    if (!pContext->gVirtualxapi.getmbhl_slowattack) {
-        ALOGE("%s: find func getmbhl_slowattack() failed\n", __FUNCTION__);
+    pContext->gVirtualxapi.getmbhl_slowattrack = (int (*)(int32_t*))dlsym(pContext->gVXLibHandler, "getmbhl_slowattrack");
+    if (!pContext->gVirtualxapi.getmbhl_slowattrack) {
+        ALOGE("%s: find func getmbhl_slowattrack() failed\n", __FUNCTION__);
         goto Error;
     }
     pContext->gVirtualxapi.setmbhl_slowrelease = (int (*)(int32_t))dlsym(pContext->gVXLibHandler, "setmbhl_slowrelease");
@@ -1560,14 +1642,14 @@ static int Virtualx_load_lib(vxContext *pContext)
         ALOGE("%s: find func getmbhl_crossmid() failed\n", __FUNCTION__);
         goto Error;
     }
-    pContext->gVirtualxapi.setmbhl_compattack = (int (*)(int32_t))dlsym(pContext->gVXLibHandler, "setmbhl_compattack");
-    if (!pContext->gVirtualxapi.setmbhl_compattack) {
-        ALOGE("%s: find func setmbhl_compattack() failed\n", __FUNCTION__);
+    pContext->gVirtualxapi.setmbhl_compattrack = (int (*)(int32_t))dlsym(pContext->gVXLibHandler, "setmbhl_compattrack");
+    if (!pContext->gVirtualxapi.setmbhl_compattrack) {
+        ALOGE("%s: find func setmbhl_compattrack() failed\n", __FUNCTION__);
         goto Error;
     }
-    pContext->gVirtualxapi.getmbhl_compattack = (int (*)(int32_t*))dlsym(pContext->gVXLibHandler, "getmbhl_compattack");
-    if (!pContext->gVirtualxapi.getmbhl_compattack) {
-        ALOGE("%s: find func getmbhl_compattack() failed\n", __FUNCTION__);
+    pContext->gVirtualxapi.getmbhl_compattrack = (int (*)(int32_t*))dlsym(pContext->gVXLibHandler, "getmbhl_compattrack");
+    if (!pContext->gVirtualxapi.getmbhl_compattrack) {
+        ALOGE("%s: find func getmbhl_compattrack() failed\n", __FUNCTION__);
         goto Error;
     }
     pContext->gVirtualxapi.setmbhl_lowrelease = (int (*)(int32_t))dlsym(pContext->gVXLibHandler, "setmbhl_lowrelease");
@@ -1725,12 +1807,17 @@ static int Virtualx_load_lib(vxContext *pContext)
         ALOGE("%s: find func setlc_inmode() failed\n", __FUNCTION__);
         goto Error;
     }
-    pContext->gVirtualxapi.settbhd_FilterDesign = (int (*)(int32_t,float,float,float))dlsym(pContext->gVXLibHandler, "settbhd_FilterDesign");
+    pContext->gVirtualxapi.getlc_inmode = (int (*)(int32_t*))dlsym(pContext->gVXLibHandler, "getlc_inmode");
+    if (!pContext->gVirtualxapi.getlc_inmode) {
+        ALOGE("%s: find func getlc_inmode failed\n", __FUNCTION__);
+        goto Error;
+    }
+    pContext->gVirtualxapi.settbhd_FilterDesign = (int (*)(int32_t,int32_t,int32_t,int32_t))dlsym(pContext->gVXLibHandler, "settbhd_FilterDesign");
     if (!pContext->gVirtualxapi.settbhd_FilterDesign) {
         ALOGE("%s: find func settbhd_FilterDesign() failed\n", __FUNCTION__);
         goto Error;
     }
-    pContext->gVirtualxapi.setmbhl_FilterDesign = (int (*)(float,float))dlsym(pContext->gVXLibHandler, "setmbhl_FilterDesign");
+    pContext->gVirtualxapi.setmbhl_FilterDesign = (int (*)(int32_t,int32_t))dlsym(pContext->gVXLibHandler, "setmbhl_FilterDesign");
     if (!pContext->gVirtualxapi.setmbhl_FilterDesign) {
         ALOGE("%s: find func setmbhl_FilterDesign() failed\n", __FUNCTION__);
         goto Error;
@@ -1748,6 +1835,11 @@ static int Virtualx_load_lib(vxContext *pContext)
     pContext->gVirtualxapi.seteq_discard = (int (*)(int32_t))dlsym(pContext->gVXLibHandler, "seteq_discard");
     if (!pContext->gVirtualxapi.seteq_discard) {
         ALOGE("%s: find func seteq_discard() failed\n", __FUNCTION__);
+        goto Error;
+    }
+    pContext->gVirtualxapi.geteq_discard = (int (*)(int32_t*))dlsym(pContext->gVXLibHandler, "geteq_discard");
+    if (!pContext->gVirtualxapi.geteq_discard) {
+        ALOGE("%s: find func geteq_discard failed\n", __FUNCTION__);
         goto Error;
     }
     pContext->gVirtualxapi.seteq_inputG = (int (*)(int32_t))dlsym(pContext->gVXLibHandler, "seteq_inputG");
@@ -1804,9 +1896,63 @@ static int unload_Virtualx_lib(vxContext *pContext)
     return 0;
 }
 
+static int set_surround_mode(vxContext *pContext, int value)
+{
+    vxdata *data = &pContext->gvxdata;
+
+    data->surround_mode = value;
+    data->vxtrusurround_enable = data->TS_usr_cfg[value].vxtrusurround.enable;
+    data->upmixer_enable = data->TS_usr_cfg[value].vxtrusurround.upmixer_enable;
+    data->horizontaleffect_control =data->TS_usr_cfg[value].vxtrusurround.horizontaleffect_control;
+    data->frontwidening_control = FXP32(data->TS_usr_cfg[value].vxtrusurround.frontwidening_control,3);
+    data->surroundwidening_control = FXP32(data->TS_usr_cfg[value].vxtrusurround.surroundwidening_control,3);
+    data->phantomcenter_mixlevel = FXP32(data->TS_usr_cfg[value].vxtrusurround.phantomcenter_mixlevel,3);
+    data->heightmix_coeff = FXP32(data->TS_usr_cfg[value].vxtrusurround.heightmix_coeff,3);
+    data->center_gain = FXP32(data->TS_usr_cfg[value].vxtrusurround.center_gain,3);
+    data->height_discard = data->TS_usr_cfg[value].vxtrusurround.height_discard;
+    data->discard = data->TS_usr_cfg[value].vxtrusurround.discard;
+    data->heightupmix_enable = data->TS_usr_cfg[value].vxtrusurround.heightupmix_enable;
+    data->vxdefinition_enable = data->TS_usr_cfg[value].vxdefinition.enable;
+    data->vxdefinition_level = FXP32(data->TS_usr_cfg[value].vxdefinition.level,2);
+    data->tbhdx_enable = data->TS_usr_cfg[value].tbhdx.enable;
+    data->monomode_enable = data->TS_usr_cfg[value].tbhdx.monomode_enable;
+    data->speaker_size = data->TS_usr_cfg[value].tbhdx.speaker_size;
+    data->temporal_gain = FXP32(data->TS_usr_cfg[value].tbhdx.temporal_gain,2);
+    data->max_gain = FXP32(data->TS_usr_cfg[value].tbhdx.max_gain,2);
+    data->hpfo = data->TS_usr_cfg[value].tbhdx.hpfo;
+    data->highpass_enable = data->TS_usr_cfg[value].tbhdx.highpass_enable;
+    if (data->enable) {
+        (*pContext->gVirtualxapi.settsx_enable)(data->vxtrusurround_enable);
+        (*pContext->gVirtualxapi.settsx_pssvmtrxenable)(data->upmixer_enable);
+        (*pContext->gVirtualxapi.settsx_horizontctl)(data->horizontaleffect_control);
+        (*pContext->gVirtualxapi.settsx_frntctrl)(data->frontwidening_control);
+        (*pContext->gVirtualxapi.settsx_surroundctrl)(data->surroundwidening_control);
+        (*pContext->gVirtualxapi.settsx_lprgain)(data->phantomcenter_mixlevel);
+        (*pContext->gVirtualxapi.settsx_heightmixcoeff)(data->heightmix_coeff);
+        (*pContext->gVirtualxapi.settsx_centergain)(data->center_gain);
+        (*pContext->gVirtualxapi.settsx_heightdiscards)(data->height_discard);
+        (*pContext->gVirtualxapi.settsx_discard)(data->discard);
+        (*pContext->gVirtualxapi.settsx_hghtupmixenable)(data->heightupmix_enable);
+        (*pContext->gVirtualxapi.settsx_defenable)(data->vxdefinition_enable);
+        (*pContext->gVirtualxapi.settsx_defcontrol)(data->vxdefinition_level);
+        (*pContext->gVirtualxapi.settbhdx_enable)(data->tbhdx_enable);
+        (*pContext->gVirtualxapi.settbhdx_monomode)(data->monomode_enable);
+        (*pContext->gVirtualxapi.settbhdx_spksize)(data->speaker_size);
+        (*pContext->gVirtualxapi.settbhdx_tempgain)(data->temporal_gain);
+        (*pContext->gVirtualxapi.settbhdx_maxgain)(data->max_gain);
+        (*pContext->gVirtualxapi.settbhdx_hporder)(data->hpfo);
+        (*pContext->gVirtualxapi.settbhdx_hpenable)(data->highpass_enable);
+         ALOGD("%s: Set Surround Mode %s", __FUNCTION__, VXSurroundModestr[value]);
+    } else {
+        ALOGD("%s: Set Surround Mode failed", __FUNCTION__);
+    }
+    return 0;
+}
+
 static int Virtualx_init(vxContext *pContext)
 {
     vxdata *data = &pContext->gvxdata;
+
     pContext->config.inputCfg.accessMode = EFFECT_BUFFER_ACCESS_READ;
     pContext->config.inputCfg.channels = AUDIO_CHANNEL_OUT_STEREO;
     pContext->config.inputCfg.format = AUDIO_FORMAT_PCM_16_BIT;
@@ -1826,50 +1972,48 @@ static int Virtualx_init(vxContext *pContext)
 
     //init counter and value
     pContext->ch_num = 2;
-    pContext->lowcrossfreq = 300;
-    pContext->midcrossfreq = 5000;
-    pContext->spksize = 80;
-    pContext->hpratio = 0.5f;
-    pContext->extbass = 0.8f;
     data->vxlib_enable = data->vxcfg.vxlib.enable;
     data->input_mode = data->vxcfg.vxlib.input_mode;
     data->output_mode = data->vxcfg.vxlib.output_mode;
-    data->headroom_gain = FXP32(data->vxcfg.vxlib.headroom_gain,2);
-    data->output_gain = FXP32(data->vxcfg.vxlib.output_gain,4);
+    data->headroom_gain = FXP32(data->vxcfg.vxlib.headroom_gain, 2);
+    data->output_gain = FXP32(data->vxcfg.vxlib.output_gain, 4);
     data->vxtrusurround_enable = data->TS_usr_cfg[0].vxtrusurround.enable;
     data->upmixer_enable = data->TS_usr_cfg[0].vxtrusurround.upmixer_enable;
     data->horizontaleffect_control =data->TS_usr_cfg[0].vxtrusurround.horizontaleffect_control;
-    data->frontwidening_control = FXP32(data->TS_usr_cfg[0].vxtrusurround.frontwidening_control,3);
-    data->surroundwidening_control = FXP32(data->TS_usr_cfg[0].vxtrusurround.surroundwidening_control,3);
-    data->phantomcenter_mixlevel = FXP32(data->TS_usr_cfg[0].vxtrusurround.phantomcenter_mixlevel,3);
-    data->heightmix_coeff = FXP32(data->TS_usr_cfg[0].vxtrusurround.heightmix_coeff,3);
-    data->center_gain = FXP32(data->TS_usr_cfg[0].vxtrusurround.center_gain,3);
+    data->frontwidening_control = FXP32(data->TS_usr_cfg[0].vxtrusurround.frontwidening_control, 3);
+    data->surroundwidening_control = FXP32(data->TS_usr_cfg[0].vxtrusurround.surroundwidening_control, 3);
+    data->phantomcenter_mixlevel = FXP32(data->TS_usr_cfg[0].vxtrusurround.phantomcenter_mixlevel, 3);
+    data->heightmix_coeff = FXP32(data->TS_usr_cfg[0].vxtrusurround.heightmix_coeff, 3);
+    data->center_gain = FXP32(data->TS_usr_cfg[0].vxtrusurround.center_gain, 3);
     data->height_discard = data->TS_usr_cfg[0].vxtrusurround.height_discard;
     data->discard = data->TS_usr_cfg[0].vxtrusurround.discard;
     data->heightupmix_enable = data->TS_usr_cfg[0].vxtrusurround.heightupmix_enable;
     data->vxdialogclarity_enable = data->DC_usr_cfg[0].vxdialogclarity.enable;
-    data->vxdialogclarity_level = FXP32(data->DC_usr_cfg[0].vxdialogclarity.level,2);
+    data->vxdialogclarity_level = FXP32(data->DC_usr_cfg[0].vxdialogclarity.level, 2);
     data->vxdefinition_enable = data->TS_usr_cfg[0].vxdefinition.enable;
-    data->vxdefinition_level = FXP32(data->TS_usr_cfg[0].vxdefinition.level,2);
+    data->vxdefinition_level = FXP32(data->TS_usr_cfg[0].vxdefinition.level, 2);
     data->tbhdx_enable = data->TS_usr_cfg[0].tbhdx.enable;
     data->monomode_enable = data->TS_usr_cfg[0].tbhdx.monomode_enable;
     data->speaker_size = data->TS_usr_cfg[0].tbhdx.speaker_size;
     data->temporal_gain = FXP32(data->TS_usr_cfg[0].tbhdx.temporal_gain,2);
-    data->max_gain = FXP32(data->TS_usr_cfg[0].tbhdx.max_gain,2);
+    data->max_gain = FXP32(data->TS_usr_cfg[0].tbhdx.max_gain, 2);
     data->hpfo = data->TS_usr_cfg[0].tbhdx.hpfo;
-    data->highpass_enble = data->TS_usr_cfg[0].tbhdx.highpass_enble;
+    data->highpass_enable = data->TS_usr_cfg[0].tbhdx.highpass_enable;
     data->tbhdx_processdiscard = 0;
+    data->custom_spksize = data->TS_usr_cfg[0].tbhdx.custom_spksize;
+    data->custom_hpratio = FXP32(data->TS_usr_cfg[0].tbhdx.custom_hpratio, 2);
+    data->custom_extbass = FXP32(data->TS_usr_cfg[0].tbhdx.custom_extbass, 2);
     data->mbhl_enable = data->vxcfg.mbhl.mbhl_enable;
-    data->mbhl_bypassgain = FXP32(data->vxcfg.mbhl.mbhl_bypassgain,2);
-    data->mbhl_reflevel = FXP32(data->vxcfg.mbhl.mbhl_reflevel,2);
-    data->mbhl_volume = FXP32(data->vxcfg.mbhl.mbhl_volume,2);
+    data->mbhl_bypassgain = FXP32(data->vxcfg.mbhl.mbhl_bypassgain, 2);
+    data->mbhl_reflevel = FXP32(data->vxcfg.mbhl.mbhl_reflevel, 2);
+    data->mbhl_volume = FXP32(data->vxcfg.mbhl.mbhl_volume, 2);
     data->mbhl_volumestep = data->vxcfg.mbhl.mbhl_volumestep;
     data->mbhl_balancestep = data->vxcfg.mbhl.mbhl_balancestep;
-    data->mbhl_outputgain = FXP32(data->vxcfg.mbhl.mbhl_outputgain,2);
-    data->mbhl_boost = FXP32(data->vxcfg.mbhl.mbhl_boost,11);
-    data->mbhl_threshold = FXP32(data->vxcfg.mbhl.mbhl_threshold,2);
-    data->mbhl_slowoffset = FXP32(data->vxcfg.mbhl.mbhl_slowoffset,3);
-    data->mbhl_fastattack = FXP32(data->vxcfg.mbhl.mbhl_fastattack,5);
+    data->mbhl_outputgain = FXP32(data->vxcfg.mbhl.mbhl_outputgain, 2);
+    data->mbhl_boost = FXP32(data->vxcfg.mbhl.mbhl_boost, 11);
+    data->mbhl_threshold = FXP32(data->vxcfg.mbhl.mbhl_threshold, 2);
+    data->mbhl_slowoffset = FXP32(data->vxcfg.mbhl.mbhl_slowoffset, 3);
+    data->mbhl_fastattack = FXP32(data->vxcfg.mbhl.mbhl_fastattack, 5);
     data->mbhl_fastrelease = data->vxcfg.mbhl.mbhl_fastrelease;
     data->mbhl_slowattack = data->vxcfg.mbhl.mbhl_slowattack;
     data->mbhl_slowrelease = data->vxcfg.mbhl.mbhl_slowrelease;
@@ -1884,48 +2028,57 @@ static int Virtualx_init(vxContext *pContext)
     data->mbhl_compressolt = FXP32(data->vxcfg.mbhl.mbhl_compressolt,5);
     data->mbhl_makeupgain = FXP32(data->vxcfg.mbhl.mbhl_makeupgain,5);
     data->mbhl_midreleasetime = data->vxcfg.mbhl.mbhl_midreleasetime;
-    data->mbhl_midratio = FXP32(data->vxcfg.mbhl.mbhl_midratio,6);
-    data->mbhl_midthreshold = FXP32(data->vxcfg.mbhl.mbhl_midthreshold,5);
-    data->mbhl_midmakeupgain = FXP32(data->vxcfg.mbhl.mbhl_midmakeupgain,5);
+    data->mbhl_midratio = FXP32(data->vxcfg.mbhl.mbhl_midratio, 6);
+    data->mbhl_midthreshold = FXP32(data->vxcfg.mbhl.mbhl_midthreshold, 5);
+    data->mbhl_midmakeupgain = FXP32(data->vxcfg.mbhl.mbhl_midmakeupgain, 5);
     data->mbhl_highreleasetime = data->vxcfg.mbhl.mbhl_highreleasetime;
-    data->mbhl_highratio = FXP32(data->vxcfg.mbhl.mbhl_highratio,6);
-    data->mbhl_highthreshold = FXP32(data->vxcfg.mbhl.mbhl_highthreshold,5);
+    data->mbhl_highratio = FXP32(data->vxcfg.mbhl.mbhl_highratio, 6);
+    data->mbhl_highthreshold = FXP32(data->vxcfg.mbhl.mbhl_highthreshold, 5);
     data->mbhl_highmakegain = FXP32(data->vxcfg.mbhl.mbhl_highmakegain,5);
     data->mbhl_processdiscard = 0;
+    data->mbhl_lowcrossfreq = data->vxcfg.mbhl.mbhl_lowcrossfreq;
+    data->mbhl_midcrossfreq = data->vxcfg.mbhl.mbhl_midcrossfreq;
     data->Truvolume_enable = data->vxcfg.Truvolume.enable;
     data->targetlevel = data->vxcfg.Truvolume.targetlevel;
     data->preset = data->vxcfg.Truvolume.preset;
     data->aeq_enable = data->vxcfg.eqparam.aeq_enable;
     data->aeq_discard = data->vxcfg.eqparam.aeq_discard;
-    data->aeq_inputgain = FXP16(data->vxcfg.eqparam.aeq_inputgain,1);
-    data->aeq_outputgain = FXP16(data->vxcfg.eqparam.aeq_outputgain,1);
-    data->aeq_bypassgain = FXP16(data->vxcfg.eqparam.aeq_bypassgain,1);
+    data->aeq_inputgain = Clip(FXP16(data->vxcfg.eqparam.aeq_inputgain, 1), 0, 32767);
+    data->aeq_outputgain = Clip(FXP16(data->vxcfg.eqparam.aeq_outputgain, 1), 0, 32767);
+    data->aeq_bypassgain = Clip(FXP16(data->vxcfg.eqparam.aeq_bypassgain, 1), 0, 32767);
     data->aeq_bandnum = data->vxcfg.eqparam.aeq_bandnum;
-    for (int i = 0; i < data->aeq_bandnum; i++)
+
+    for (int i = 0; i < data->aeq_bandnum; i++) {
         data->aeq_fc[i] = data->vxcfg.eqparam.aeq_fc[i];
+        data->aeq_Q[i] = data->vxcfg.eqparam.aeq_Q[i];
+        data->aeq_gain[i] = data->vxcfg.eqparam.aeq_gain[i];
+    }
     //malloc memory for ppMappedInCh[3]~ppMappedInCh[11] to fix crash (null pointer dereference)
-    for (int i = 0; i < 12; i++) {
+    for (int i = 0; i < DTS_VIRTUALX_MAX_IN_CHANNELS; i++) {
         pContext->ppMappedInCh[i]  = pContext->sTempBuffer[i];
         pContext->ppMappedOutCh[i] = pContext->TempBuffer[i];
     }
     if (pContext->gVXLibHandler) {
-        (*pContext->gVirtualxapi.VX_init)((void*) data);
+        (*pContext->gVirtualxapi.VX_init)((void*)data);
     }
 
+    /* Default Surround mode on */
+    set_surround_mode(pContext, 1);
+    pContext->left_bytes = 0;
+    pContext->left_process_bytes = 0;
     ALOGD("%s: sucessful", __FUNCTION__);
     return 0;
 }
 
 static int Virtualx_reset(vxContext *pContext)
 {
-    if (pContext->gVXLibHandler)
-        (*pContext->gVirtualxapi.VX_reset)();
-    memset(pContext->sTempBuffer,0,sizeof(int32_t) * 12 * 256);
-    memset(pContext->TempBuffer,0,sizeof(int32_t) * 12 * 256);
-    for (int i = 0; i < 12; i++) {
-        memset((void*)pContext->ppMappedInCh[i],0,256 * sizeof(int32_t));
-        memset((void*)pContext->ppMappedOutCh[i],0,256 * sizeof(int32_t));
-    }
+    /* Don't reset all, only clear buffer */
+    //if (pContext->gVXLibHandler)
+    //    (*pContext->gVirtualxapi.VX_reset)();
+    memset(pContext->sTempBuffer, 0, sizeof(int32_t) * DTS_VIRTUALX_MAX_IN_CHANNELS * DTS_VIRTUALX_FRAME_SIZE);
+    memset(pContext->TempBuffer, 0, sizeof(int32_t) * DTS_VIRTUALX_MAX_IN_CHANNELS * DTS_VIRTUALX_FRAME_SIZE);
+    pContext->left_bytes = 0;
+    pContext->left_process_bytes = 0;
     return 0;
 }
 
@@ -1960,12 +2113,14 @@ static int Virtualx_configure(vxContext *pContext, effect_config_t *pConfig)
 static int Virtualx_setParameter(vxContext *pContext, void *pParam, void *pValue)
 {
     int32_t param = *(int32_t *)pParam;
-    int32_t value;
-    int32_t tsx_discard;
+    int32_t value = 0, tsx_discard, vxlib1_enable;;
     float scale;
-    int32_t basslvl;
-    float * p;
+    float *p;
     vxdata *data = &pContext->gvxdata;
+    String8 tmpParam("");
+
+    ALOGD("%s: param = %u", __FUNCTION__, param);
+
     switch (param) {
     case VIRTUALX_PARAM_ENABLE:
         if (!pContext->gVXLibHandler) {
@@ -1973,10 +2128,16 @@ static int Virtualx_setParameter(vxContext *pContext, void *pParam, void *pValue
         }
         value = *(int32_t *)pValue;
         data->enable = value;
-        if (data->enable) {
-            pContext->ch_num = 6;
+        (*pContext->gVirtualxapi.gettsx_discard)(&tsx_discard);
+        (*pContext->gVirtualxapi.getvxlib1_enable)(&vxlib1_enable);
+        if (data->enable && !tsx_discard && vxlib1_enable) {
+            /* set dts decoder output mode: */
+            /* mode 0: auto output depending stream content */
+            /* mode 2: force 2ch output */
+            setParameters(String8("VX_SET_DTS_Mode=0"));
         } else {
             pContext->ch_num = 2;
+            setParameters(String8("VX_SET_DTS_Mode=2"));
         }
         ALOGD("%s: Set status -> %s", __FUNCTION__, VXStatusstr[value]);
         break;
@@ -2006,56 +2167,7 @@ static int Virtualx_setParameter(vxContext *pContext, void *pParam, void *pValue
         value = *(int32_t *)pValue;
         if (value > 1)
             value = 1;
-        data->surround_mode = value;
-        data->vxtrusurround_enable = data->TS_usr_cfg[value].vxtrusurround.enable;
-        data->upmixer_enable = data->TS_usr_cfg[value].vxtrusurround.upmixer_enable;
-        data->horizontaleffect_control =data->TS_usr_cfg[value].vxtrusurround.horizontaleffect_control;
-        data->frontwidening_control = FXP32(data->TS_usr_cfg[value].vxtrusurround.frontwidening_control,3);
-        data->surroundwidening_control = FXP32(data->TS_usr_cfg[value].vxtrusurround.surroundwidening_control,3);
-        data->phantomcenter_mixlevel = FXP32(data->TS_usr_cfg[value].vxtrusurround.phantomcenter_mixlevel,3);
-        data->heightmix_coeff = FXP32(data->TS_usr_cfg[value].vxtrusurround.heightmix_coeff,3);
-        data->center_gain = FXP32(data->TS_usr_cfg[value].vxtrusurround.center_gain,3);
-        data->height_discard = data->TS_usr_cfg[value].vxtrusurround.height_discard;
-        data->discard = data->TS_usr_cfg[value].vxtrusurround.discard;
-        data->heightupmix_enable = data->TS_usr_cfg[value].vxtrusurround.heightupmix_enable;
-        data->vxdefinition_enable = data->TS_usr_cfg[value].vxdefinition.enable;
-        data->vxdefinition_level = FXP32(data->TS_usr_cfg[value].vxdefinition.level,2);
-        data->tbhdx_enable = data->TS_usr_cfg[value].tbhdx.enable;
-        data->monomode_enable = data->TS_usr_cfg[value].tbhdx.monomode_enable;
-        data->speaker_size = data->TS_usr_cfg[value].tbhdx.speaker_size;
-        data->temporal_gain = FXP32(data->TS_usr_cfg[value].tbhdx.temporal_gain,2);
-        MAX(data->temporal_gain, GAIN_MAX);
-        MIN(data->temporal_gain, GAIN_MIN);
-        data->max_gain = FXP32(data->TS_usr_cfg[value].tbhdx.max_gain,2);
-        MAX(data->max_gain, GAIN_MAX);
-        data->hpfo = data->TS_usr_cfg[value].tbhdx.hpfo;
-        data->highpass_enble = data->TS_usr_cfg[value].tbhdx.highpass_enble;
-        if (data->enable) {
-            (*pContext->gVirtualxapi.settsx_enable)(data->vxtrusurround_enable);
-            (*pContext->gVirtualxapi.settsx_pssvmtrxenable)(data->upmixer_enable);
-            (*pContext->gVirtualxapi.settsx_horizontctl)(data->horizontaleffect_control);
-            (*pContext->gVirtualxapi.settsx_frntctrl)(data->frontwidening_control);
-            (*pContext->gVirtualxapi.settsx_surroundctrl)(data->surroundwidening_control);
-            (*pContext->gVirtualxapi.settsx_lprgain)(data->phantomcenter_mixlevel);
-            (*pContext->gVirtualxapi.settsx_heightmixcoeff)(data->heightmix_coeff);
-            (*pContext->gVirtualxapi.settsx_centergain)(data->center_gain);
-            (*pContext->gVirtualxapi.settsx_heightdiscards)(data->height_discard);
-            (*pContext->gVirtualxapi.settsx_discard)(data->discard);
-            (*pContext->gVirtualxapi.settsx_hghtupmixenable)(data->heightupmix_enable);
-            (*pContext->gVirtualxapi.settsx_defenable)(data->vxdefinition_enable);
-            (*pContext->gVirtualxapi.settsx_defcontrol)(data->vxdefinition_level);
-            (*pContext->gVirtualxapi.settbhdx_enable)(data->tbhdx_enable);
-            (*pContext->gVirtualxapi.settbhdx_monomode)(data->monomode_enable);
-            (*pContext->gVirtualxapi.settbhdx_spksize)(data->speaker_size);
-            (*pContext->gVirtualxapi.settbhdx_tempgain)(data->temporal_gain);
-            (*pContext->gVirtualxapi.settbhdx_maxgain)(data->max_gain);
-            (*pContext->gVirtualxapi.settbhdx_hporder)(data->hpfo);
-            (*pContext->gVirtualxapi.settbhdx_hpenable)(data->highpass_enble);
-             ALOGD("%s: Set Surround Mode %s", __FUNCTION__, VXSurroundModestr[value]);
-        } else {
-            ALOGD("%s: Set Surround Mode failed", __FUNCTION__);
-            return 0;
-        }
+        set_surround_mode(pContext, value);
         break;
     case DTS_PARAM_MBHL_ENABLE_I32:
         if (!pContext->gVXLibHandler) {
@@ -2070,27 +2182,27 @@ static int Virtualx_setParameter(vxContext *pContext, void *pParam, void *pValue
             return 0;
         }
         scale = *(float *)pValue;
-        value = FXP32(scale,2);
+        value = FXP32(scale, 2);
         (*pContext->gVirtualxapi.setmbhl_bypassgain)(value);
-        ALOGD("%s set mbhl bypass gain is %d",__FUNCTION__, value);
+        ALOGD("%s set mbhl bypass gain is %f [%d]", __FUNCTION__, scale, value);
         break;
     case DTS_PARAM_MBHL_REFERENCE_LEVEL_I32:
         if (!pContext->gVXLibHandler) {
             return 0;
         }
         scale = *(float *)pValue;
-        value = FXP32(scale,2);
+        value = FXP32(scale, 2);
         (*pContext->gVirtualxapi.setmbhl_reflevel)(value);
-        ALOGD("%s set mbhl reflevel is %d",__FUNCTION__, value);
+        ALOGD("%s set mbhl reflevel is %f [%d]", __FUNCTION__, scale, value);
         break;
     case DTS_PARAM_MBHL_VOLUME_I32:
         if (!pContext->gVXLibHandler) {
             return 0;
         }
         scale = *(float *)pValue;
-        value = FXP32(scale,2);
+        value = FXP32(scale, 2);
         (*pContext->gVirtualxapi.setmbhl_volume)(value);
-        ALOGD("%s set mbhl volume is %d",__FUNCTION__, value);
+        ALOGD("%s set mbhl volume is %f [%d]", __FUNCTION__, scale, value);
         break;
     case DTS_PARAM_MBHL_VOLUME_STEP_I32:
         if (!pContext->gVXLibHandler) {
@@ -2098,7 +2210,7 @@ static int Virtualx_setParameter(vxContext *pContext, void *pParam, void *pValue
         }
         value = *(int32_t *)pValue;
         (*pContext->gVirtualxapi.setmbhl_volumestep)(value);
-        ALOGD("%s set mbhl volumestep is %d",__FUNCTION__, value);
+        ALOGD("%s set mbhl volumestep is %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_MBHL_BALANCE_STEP_I32:
         if (!pContext->gVXLibHandler) {
@@ -2106,16 +2218,16 @@ static int Virtualx_setParameter(vxContext *pContext, void *pParam, void *pValue
         }
         value = *(int32_t *)pValue;
         (*pContext->gVirtualxapi.setmbhl_balancestep)(value);
-        ALOGD("%s set mbhl balancestep is %d",__FUNCTION__, value);
+        ALOGD("%s set mbhl balancestep is %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_MBHL_OUTPUT_GAIN_I32:
         if (!pContext->gVXLibHandler) {
             return 0;
         }
         scale = *(float *)pValue;
-        value = FXP32(scale,2);
+        value = FXP32(scale, 2);
         (*pContext->gVirtualxapi.setmbhl_outputgain)(value);
-        ALOGD("%s set mbhl outputgain is %d",__FUNCTION__, value);
+        ALOGD("%s set mbhl outputgain is %f [%d]", __FUNCTION__, scale, value);
         break;
     case DTS_PARAM_MBHL_MODE_I32:
         if (!pContext->gVXLibHandler) {
@@ -2123,7 +2235,7 @@ static int Virtualx_setParameter(vxContext *pContext, void *pParam, void *pValue
         }
         value = *(int32_t *)pValue;
         (*pContext->gVirtualxapi.setmbhl_mode)(value);
-        ALOGD("%s set mbhl mode is %d",__FUNCTION__, value);
+        ALOGD("%s set mbhl mode is %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_MBHL_PROCESS_DISCARD_I32:
         if (!pContext->gVXLibHandler) {
@@ -2131,7 +2243,7 @@ static int Virtualx_setParameter(vxContext *pContext, void *pParam, void *pValue
         }
         value = *(int32_t *)pValue;
         (*pContext->gVirtualxapi.setmbhl_processdiscard)(value);
-        ALOGD("%s set mbhl process discard is %d",__FUNCTION__, value);
+        ALOGD("%s set mbhl process discard is %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_MBHL_CROSS_LOW_I32:
         if (!pContext->gVXLibHandler) {
@@ -2139,7 +2251,7 @@ static int Virtualx_setParameter(vxContext *pContext, void *pParam, void *pValue
         }
         value = *(int32_t *)pValue;
         (*pContext->gVirtualxapi.setmbhl_lowcross)(value);
-        ALOGD("%s set mbhl lowcross is %d",__FUNCTION__, value);
+        ALOGD("%s set mbhl lowcross is %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_MBHL_CROSS_MID_I32:
         if (!pContext->gVXLibHandler) {
@@ -2147,14 +2259,14 @@ static int Virtualx_setParameter(vxContext *pContext, void *pParam, void *pValue
         }
         value = *(int32_t *)pValue;
         (*pContext->gVirtualxapi.setmbhl_crossmid)(value);
-        ALOGD("%s set mbhl crossmid is %d",__FUNCTION__, value);
+        ALOGD("%s set mbhl crossmid is %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_MBHL_COMP_ATTACK_I32:
         if (!pContext->gVXLibHandler) {
             return 0;
         }
         value = *(int32_t *)pValue;
-        (*pContext->gVirtualxapi.setmbhl_compattack)(value);
+        (*pContext->gVirtualxapi.setmbhl_compattrack)(value);
         ALOGD("%s set mbhl compattack is %d",__FUNCTION__, value);
         break;
     case DTS_PARAM_MBHL_COMP_LOW_RELEASE_I32:
@@ -2163,34 +2275,34 @@ static int Virtualx_setParameter(vxContext *pContext, void *pParam, void *pValue
         }
         value = *(int32_t *)pValue;
         (*pContext->gVirtualxapi.setmbhl_lowrelease)(value);
-        ALOGD("%s set mbhl lowrelease is %d",__FUNCTION__, value);
+        ALOGD("%s set mbhl lowrelease is %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_MBHL_COMP_LOW_RATIO_I32:
         if (!pContext->gVXLibHandler) {
             return 0;
         }
         scale = *(float *)pValue;
-        value = FXP32(scale,6);
+        value = FXP32(scale, 6);
         (*pContext->gVirtualxapi.setmbhl_complowratio)(value);
-        ALOGD("%s set mbhl complowratio is %d",__FUNCTION__, value);
+        ALOGD("%s set mbhl complowratio is %f [%d]", __FUNCTION__, scale, value);
         break;
     case DTS_PARAM_MBHL_COMP_LOW_THRESH_I32:
         if (!pContext->gVXLibHandler) {
             return 0;
         }
         scale = *(float *)pValue;
-        value = FXP32(scale,5);
+        value = FXP32(scale, 5);
         (*pContext->gVirtualxapi.setmbhl_complowthresh)(value);
-        ALOGD("%s set mbhl complowthresh is %d",__FUNCTION__, value);
+        ALOGD("%s set mbhl complowthresh is %f [%d]", __FUNCTION__, scale, value);
         break;
     case DTS_PARAM_MBHL_COMP_LOW_MAKEUP_I32:
         if (!pContext->gVXLibHandler) {
             return 0;
         }
         scale = *(float *)pValue;
-        value = FXP32(scale,5);
+        value = FXP32(scale, 5);
         (*pContext->gVirtualxapi.setmbhl_lowmakeup)(value);
-        ALOGD("%s set mbhl lowmakeup is %d",__FUNCTION__, value);
+        ALOGD("%s set mbhl lowmakeup is %f [%d]", __FUNCTION__, scale, value);
         break;
     case DTS_PARAM_MBHL_COMP_MID_RELEASE_I32:
         if (!pContext->gVXLibHandler) {
@@ -2198,34 +2310,34 @@ static int Virtualx_setParameter(vxContext *pContext, void *pParam, void *pValue
         }
         value = *(int32_t *)pValue;
         (*pContext->gVirtualxapi.setmbhl_compmidrelease)(value);
-        ALOGD("%s set mbhl compmidrelease is %d",__FUNCTION__, value);
+        ALOGD("%s set mbhl compmidrelease is %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_MBHL_COMP_MID_RATIO_I32:
         if (!pContext->gVXLibHandler) {
             return 0;
         }
         scale = *(float *)pValue;
-        value = FXP32(scale,6);
+        value = FXP32(scale, 6);
         (*pContext->gVirtualxapi.setmbhl_midratio)(value);
-        ALOGD("%s set mbhl midratio is %d",__FUNCTION__, value);
+        ALOGD("%s set mbhl midratio is %f [%d]", __FUNCTION__, scale, value);
         break;
     case DTS_PARAM_MBHL_COMP_MID_THRESH_I32:
         if (!pContext->gVXLibHandler) {
             return 0;
         }
         scale = *(float *)pValue;
-        value = FXP32(scale,5);
+        value = FXP32(scale, 5);
         (*pContext->gVirtualxapi.setmbhl_compmidthresh)(value);
-        ALOGD("%s set mbhl compmidthresh is %d",__FUNCTION__, value);
+        ALOGD("%s set mbhl compmidthresh is %f [%d]", __FUNCTION__, scale, value);
         break;
     case DTS_PARAM_MBHL_COMP_MID_MAKEUP_I32:
         if (!pContext->gVXLibHandler) {
             return 0;
         }
         scale = *(float *)pValue;
-        value = FXP32(scale,5);
+        value = FXP32(scale, 5);
         (*pContext->gVirtualxapi.setmbhl_compmidmakeup)(value);
-        ALOGD("%s set mbhl compmidmakeup is %d",__FUNCTION__, value);
+        ALOGD("%s set mbhl compmidmakeup is %f [%d]", __FUNCTION__, scale, value);
         break;
     case DTS_PARAM_MBHL_COMP_HIGH_RELEASE_I32:
         if (!pContext->gVXLibHandler) {
@@ -2233,70 +2345,70 @@ static int Virtualx_setParameter(vxContext *pContext, void *pParam, void *pValue
         }
         value = *(int32_t *)pValue;
         (*pContext->gVirtualxapi.setmbhl_comphighrelease)(value);
-        ALOGD("%s set mbhl comphighrelease is %d",__FUNCTION__, value);
+        ALOGD("%s set mbhl comphighrelease is %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_MBHL_COMP_HIGH_RATIO_I32:
         if (!pContext->gVXLibHandler) {
             return 0;
         }
         scale = *(float *)pValue;
-        value = FXP32(scale,6);
+        value = FXP32(scale, 6);
         (*pContext->gVirtualxapi.setmbhl_comphighratio)(value);
-        ALOGD("%s set mbhl comphighratio is %d",__FUNCTION__, value);
+        ALOGD("%s set mbhl comphighratio is %f [%d]", __FUNCTION__, scale, value);
         break;
     case DTS_PARAM_MBHL_COMP_HIGH_THRESH_I32:
         if (!pContext->gVXLibHandler) {
             return 0;
         }
         scale = *(float *)pValue;
-        value = FXP32(scale,5);
+        value = FXP32(scale, 5);
         (*pContext->gVirtualxapi.setmbhl_comphighthresh)(value);
-        ALOGD("%s set mbhl comphighthresh is %d",__FUNCTION__, value);
+        ALOGD("%s set mbhl comphighthresh is %f [%d]", __FUNCTION__, scale, value);
         break;
     case DTS_PARAM_MBHL_COMP_HIGH_MAKEUP_I32:
         if (!pContext->gVXLibHandler) {
             return 0;
         }
         scale = *(float *)pValue;
-        value = FXP32(scale,5);
+        value = FXP32(scale, 5);
         (*pContext->gVirtualxapi.setmbhl_comphighmakeup)(value);
-        ALOGD("%s set mbhl comphighmakeup is %d",__FUNCTION__, value);
+        ALOGD("%s set mbhl comphighmakeup is %f [%d]", __FUNCTION__, scale, value);
         break;
     case DTS_PARAM_MBHL_BOOST_I32:
         if (!pContext->gVXLibHandler) {
             return 0;
         }
         scale = *(float *)pValue;
-        value = FXP32(scale,11);
+        value = FXP32(scale, 11);
         (*pContext->gVirtualxapi.setmbhl_boost)(value);
-        ALOGD("%s set mbhl boost is %d",__FUNCTION__, value);
+        ALOGD("%s set mbhl boost is %f [%d]", __FUNCTION__, scale, value);
         break;
     case DTS_PARAM_MBHL_THRESHOLD_I32:
         if (!pContext->gVXLibHandler) {
             return 0;
         }
         scale = *(float *)pValue;
-        value = FXP32(scale,2);
+        value = FXP32(scale, 2);
         (*pContext->gVirtualxapi.setmbhl_threshold)(value);
-        ALOGD("%s set mbhl threshold is %d",__FUNCTION__, value);
+        ALOGD("%s set mbhl threshold is %f [%d]", __FUNCTION__, scale, value);
         break;
     case DTS_PARAM_MBHL_SLOW_OFFSET_I32:
         if (!pContext->gVXLibHandler) {
             return 0;
         }
         scale = *(float *)pValue;
-        value = FXP32(scale,3);
+        value = FXP32(scale, 3);
         (*pContext->gVirtualxapi.setmbhl_slowoffset)(value);
-        ALOGD("%s set mbhl slowoffset %d",__FUNCTION__, value);
+        ALOGD("%s set mbhl slowoffset %f [%d]", __FUNCTION__, scale, value);
         break;
     case DTS_PARAM_MBHL_FAST_ATTACK_I32:
         if (!pContext->gVXLibHandler) {
             return 0;
         }
         scale = *(float *)pValue;
-        value = FXP32(scale,5);
+        value = FXP32(scale, 5);
         (*pContext->gVirtualxapi.setmbhl_fastattack)(value);
-        ALOGD("%s set mbhl fastattack %d",__FUNCTION__, value);
+        ALOGD("%s set mbhl fastattack %f [%d]", __FUNCTION__, scale, value);
         break;
     case DTS_PARAM_MBHL_FAST_RELEASE_I32:
         if (!pContext->gVXLibHandler) {
@@ -2304,15 +2416,15 @@ static int Virtualx_setParameter(vxContext *pContext, void *pParam, void *pValue
         }
         value = *(int32_t *)pValue;
         (*pContext->gVirtualxapi.setmbhl_fastrelease)(value);
-        ALOGD("%s set mbhl fastrelease %d",__FUNCTION__, value);
+        ALOGD("%s set mbhl fastrelease %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_MBHL_SLOW_ATTACK_I32:
         if (!pContext->gVXLibHandler) {
             return 0;
         }
         value = *(int32_t *)pValue;
-        (*pContext->gVirtualxapi.setmbhl_slowattack)(value);
-        ALOGD("%s set mbhl slowattack %d",__FUNCTION__, value);
+        (*pContext->gVirtualxapi.setmbhl_slowattrack)(value);
+        ALOGD("%s set mbhl slowattack %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_MBHL_SLOW_RELEASE_I32:
         if (!pContext->gVXLibHandler) {
@@ -2320,7 +2432,7 @@ static int Virtualx_setParameter(vxContext *pContext, void *pParam, void *pValue
         }
         value = *(int32_t *)pValue;
         (*pContext->gVirtualxapi.setmbhl_slowrelease)(value);
-        ALOGD("%s set mbhl slowrelease %d",__FUNCTION__, value);
+        ALOGD("%s set mbhl slowrelease %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_MBHL_DELAY_I32:
         if (!pContext->gVXLibHandler) {
@@ -2328,7 +2440,7 @@ static int Virtualx_setParameter(vxContext *pContext, void *pParam, void *pValue
         }
         value = *(int32_t *)pValue;
         (*pContext->gVirtualxapi.setmbhl_delay)(value);
-        ALOGD("%s set mbhl delay %d",__FUNCTION__, value);
+        ALOGD("%s set mbhl delay %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_MBHL_ENVELOPE_FREQUENCY_I32:
         if (!pContext->gVXLibHandler) {
@@ -2336,7 +2448,7 @@ static int Virtualx_setParameter(vxContext *pContext, void *pParam, void *pValue
         }
         value = *(int32_t *)pValue;
         (*pContext->gVirtualxapi.setmbhl_envelopefre)(value);
-        ALOGD("%s set mbhl envelopefre %d",__FUNCTION__, value);
+        ALOGD("%s set mbhl envelopefre %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_TBHDX_ENABLE_I32:
         if (!pContext->gVXLibHandler) {
@@ -2344,7 +2456,7 @@ static int Virtualx_setParameter(vxContext *pContext, void *pParam, void *pValue
         }
         value = *(int32_t *)pValue;
         (*pContext->gVirtualxapi.settbhdx_enable)(value);
-        ALOGD("%s set tbhdx enable %d",__FUNCTION__, value);
+        ALOGD("%s set tbhdx enable %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_TBHDX_MONO_MODE_I32:
         if (!pContext->gVXLibHandler) {
@@ -2352,17 +2464,17 @@ static int Virtualx_setParameter(vxContext *pContext, void *pParam, void *pValue
         }
         value = *(int32_t *)pValue;
         (*pContext->gVirtualxapi.settbhdx_monomode)(value);
-        ALOGD("%s set tbhdx monomode %d",__FUNCTION__, value);
+        ALOGD("%s set tbhdx monomode %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_TBHDX_MAXGAIN_I32:
         if (!pContext->gVXLibHandler) {
             return 0;
         }
         scale = *(float *)pValue;
-        value = FXP32(scale,2);
+        value = FXP32(scale, 2);
         MAX(value, GAIN_MAX);
         (*pContext->gVirtualxapi.settbhdx_maxgain)(value);
-        ALOGD("%s set tbhdx maxgain %d",__FUNCTION__, value);
+        ALOGD("%s set tbhdx maxgain %f [%d]", __FUNCTION__, scale, value);
         break;
     case DTS_PARAM_TBHDX_SPKSIZE_I32:
         if (!pContext->gVXLibHandler) {
@@ -2370,7 +2482,7 @@ static int Virtualx_setParameter(vxContext *pContext, void *pParam, void *pValue
         }
         value = *(int32_t *)pValue;
         (*pContext->gVirtualxapi.settbhdx_spksize)(value);
-        ALOGD("%s set tbhdx spksize %d",__FUNCTION__, value);
+        ALOGD("%s set tbhdx spksize %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_TBHDX_HP_ENABLE_I32:
         if (!pContext->gVXLibHandler) {
@@ -2378,18 +2490,18 @@ static int Virtualx_setParameter(vxContext *pContext, void *pParam, void *pValue
         }
         value = *(int32_t *)pValue;
         (*pContext->gVirtualxapi.settbhdx_hpenable)(value);
-        ALOGD("%s set tbhdx hpenable %d",__FUNCTION__, value);
+        ALOGD("%s set tbhdx hpenable %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_TBHDX_TEMP_GAIN_I32:
         if (!pContext->gVXLibHandler) {
             return 0;
         }
         scale = *(float *)pValue;
-        value = FXP32(scale,2);
+        value = FXP32(scale, 2);
         MAX(value, GAIN_MAX);
         MIN(value, GAIN_MIN);
         (*pContext->gVirtualxapi.settbhdx_tempgain)(value);
-        ALOGD("%s set tbhdx tempgain %d",__FUNCTION__, value);
+        ALOGD("%s set tbhdx tempgain %f [%d]", __FUNCTION__, scale, value);
         break;
     case DTS_PARAM_TBHDX_PROCESS_DISCARD_I32:
         if (!pContext->gVXLibHandler) {
@@ -2397,7 +2509,7 @@ static int Virtualx_setParameter(vxContext *pContext, void *pParam, void *pValue
         }
         value = *(int32_t *)pValue;
         (*pContext->gVirtualxapi.settbhdx_processdiscard)(value);
-        ALOGD("%s set tbhdx process discard %d",__FUNCTION__, value);
+        ALOGD("%s set tbhdx process discard %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_TBHDX_HPORDER_I32:
         if (!pContext->gVXLibHandler) {
@@ -2405,7 +2517,7 @@ static int Virtualx_setParameter(vxContext *pContext, void *pParam, void *pValue
         }
         value = *(int32_t *)pValue;
         (*pContext->gVirtualxapi.settbhdx_hporder)(value);
-        ALOGD("%s set tbhdx hporder %d",__FUNCTION__, value);
+        ALOGD("%s set tbhdx hporder %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_VX_ENABLE_I32:
         if (!pContext->gVXLibHandler) {
@@ -2413,7 +2525,15 @@ static int Virtualx_setParameter(vxContext *pContext, void *pParam, void *pValue
         }
         value = *(int32_t *)pValue;
         (*pContext->gVirtualxapi.setvxlib1_enable)(value);
-        ALOGD("%s set vxlib1 enable %d",__FUNCTION__, value);
+        (*pContext->gVirtualxapi.gettsx_discard)(&tsx_discard);
+        (*pContext->gVirtualxapi.getvxlib1_enable)(&vxlib1_enable);
+        if (data->enable && !tsx_discard && vxlib1_enable) {
+            setParameters(String8("VX_SET_DTS_Mode=0"));
+        } else {
+            pContext->ch_num = 2;
+            setParameters(String8("VX_SET_DTS_Mode=2"));
+        }
+        ALOGD("%s set vxlib1 enable %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_VX_INPUT_MODE_I32:
         if (!pContext->gVXLibHandler) {
@@ -2424,7 +2544,7 @@ static int Virtualx_setParameter(vxContext *pContext, void *pParam, void *pValue
             value = 1;
 
         (*pContext->gVirtualxapi.setvxlib1_inmode)(value);
-        ALOGD("%s set vxlib1 inmode %d",__FUNCTION__, value);
+        ALOGD("%s set vxlib1 inmode %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_VX_OUTPUT_MODE_I32:
         if (!pContext->gVXLibHandler) {
@@ -2432,25 +2552,25 @@ static int Virtualx_setParameter(vxContext *pContext, void *pParam, void *pValue
         }
         value = *(int32_t *)pValue;
         (*pContext->gVirtualxapi.setvxlib1_outmode)(value);
-        ALOGD("%s set vxlib1 outmode %d",__FUNCTION__, value);
+        ALOGD("%s set vxlib1 outmode %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_VX_HEADROOM_GAIN_I32:
         if (!pContext->gVXLibHandler) {
             return 0;
         }
         scale = *(float *)pValue;
-        value = FXP32(scale,2);
-        (*pContext->gVirtualxapi.setvxlib1_headroomgain)(value);
-        ALOGD("%s set vxlib1 headroomgain %d",__FUNCTION__, value);
+        value = FXP32(scale, 2);
+        (*pContext->gVirtualxapi.setvxlib1_heardroomgain)(value);
+        ALOGD("%s set vxlib1 headroomgain %f [%d]", __FUNCTION__, scale, value);
         break;
     case DTS_PARAM_VX_PROC_OUTPUT_GAIN_I32:
         if (!pContext->gVXLibHandler) {
             return 0;
         }
         scale = *(float *)pValue;
-        value = FXP32(scale,4);
+        value = FXP32(scale, 4);
         (*pContext->gVirtualxapi.setvxlib1_procoutgain)(value);
-        ALOGD("%s set vxlib1 procoutgain %d",__FUNCTION__, value);
+        ALOGD("%s set vxlib1 procoutgain %f [%d]", __FUNCTION__, scale, value);
         break;
     case DTS_PARAM_TSX_ENABLE_I32:
         if (!pContext->gVXLibHandler) {
@@ -2458,7 +2578,7 @@ static int Virtualx_setParameter(vxContext *pContext, void *pParam, void *pValue
         }
         value = *(int32_t *)pValue;
         (*pContext->gVirtualxapi.settsx_enable)(value);
-        ALOGD("%s set tsx enable %d",__FUNCTION__, value);
+        ALOGD("%s set tsx enable %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_TSX_PASSIVEMATRIXUPMIX_ENABLE_I32:
         if (!pContext->gVXLibHandler) {
@@ -2466,7 +2586,7 @@ static int Virtualx_setParameter(vxContext *pContext, void *pParam, void *pValue
         }
         value = *(int32_t *)pValue;
         (*pContext->gVirtualxapi.settsx_pssvmtrxenable)(value);
-        ALOGD("%s set tsx pssvmtrxenable %d",__FUNCTION__, value);
+        ALOGD("%s set tsx pssvmtrxenable %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_TSX_HEIGHT_UPMIX_ENABLE_I32:
         if (!pContext->gVXLibHandler) {
@@ -2474,25 +2594,25 @@ static int Virtualx_setParameter(vxContext *pContext, void *pParam, void *pValue
         }
         value = *(int32_t *)pValue;
         (*pContext->gVirtualxapi.settsx_hghtupmixenable)(value);
-        ALOGD("%s set tsx hghtupmixenable %d",__FUNCTION__, value);
+        ALOGD("%s set tsx hghtupmixenable %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_TSX_LPR_GAIN_I32:
         if (!pContext->gVXLibHandler) {
             return 0;
         }
         scale = *(float *)pValue;
-        value = FXP32(scale,3);
+        value = FXP32(scale, 3);
         (*pContext->gVirtualxapi.settsx_lprgain)(value);
-        ALOGD("%s set tsx lprgain %d",__FUNCTION__, value);
+        ALOGD("%s set tsx lprgain %f [%d]", __FUNCTION__, scale, value);
         break;
     case DTS_PARAM_TSX_CENTER_GAIN_I32:
         if (!pContext->gVXLibHandler) {
             return 0;
         }
         scale = *(float *)pValue;
-        value = FXP32(scale,3);
+        value = FXP32(scale, 3);
         (*pContext->gVirtualxapi.settsx_centergain)(value);
-        ALOGD("%s set tsx centergain %d",__FUNCTION__, value);
+        ALOGD("%s set tsx centergain %f [%d]", __FUNCTION__, scale, value);
         break;
     case DTS_PARAM_TSX_HORIZ_VIR_EFF_CTRL_I32:
         if (!pContext->gVXLibHandler) {
@@ -2500,16 +2620,16 @@ static int Virtualx_setParameter(vxContext *pContext, void *pParam, void *pValue
         }
         value = *(int32_t *)pValue;
         (*pContext->gVirtualxapi.settsx_horizontctl)(value);
-        ALOGD("%s set tsx horizontctl %d",__FUNCTION__, value);
+        ALOGD("%s set tsx horizontctl %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_TSX_HEIGHTMIX_COEFF_I32:
         if (!pContext->gVXLibHandler) {
             return 0;
         }
         scale = *(float *)pValue;
-        value = FXP32(scale,3);
+        value = FXP32(scale, 3);
         (*pContext->gVirtualxapi.settsx_heightmixcoeff)(value);
-        ALOGD("%s set tsx heightmixcoeff %d",__FUNCTION__, value);
+        ALOGD("%s set tsx heightmixcoeff %f [%d]", __FUNCTION__, scale, value);
         break;
     case DTS_PARAM_TSX_PROCESS_DISCARD_I32:
         if (!pContext->gVXLibHandler) {
@@ -2517,7 +2637,15 @@ static int Virtualx_setParameter(vxContext *pContext, void *pParam, void *pValue
         }
         value = *(int32_t *)pValue;
         (*pContext->gVirtualxapi.settsx_discard)(value);
-        ALOGD("%s set tsx discard %d",__FUNCTION__, value);
+        (*pContext->gVirtualxapi.gettsx_discard)(&tsx_discard);
+        (*pContext->gVirtualxapi.getvxlib1_enable)(&vxlib1_enable);
+        if (data->enable && !tsx_discard && vxlib1_enable) {
+            setParameters(String8("VX_SET_DTS_Mode=0"));
+        } else {
+            pContext->ch_num = 2;
+            setParameters(String8("VX_SET_DTS_Mode=2"));
+        }
+        ALOGD("%s set tsx discard %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_TSX_HEIGHT_DISCARD_I32:
         if (!pContext->gVXLibHandler) {
@@ -2525,25 +2653,25 @@ static int Virtualx_setParameter(vxContext *pContext, void *pParam, void *pValue
         }
         value = *(int32_t *)pValue;
         (*pContext->gVirtualxapi.settsx_heightdiscards)(value);
-        ALOGD("%s set tsx heightdiscards %d",__FUNCTION__, value);
+        ALOGD("%s set tsx heightdiscards %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_TSX_FRNT_CTRL_I32:
         if (!pContext->gVXLibHandler) {
             return 0;
         }
         scale = *(float *)pValue;
-        value = FXP32(scale,3);
+        value = FXP32(scale, 3);
         (*pContext->gVirtualxapi.settsx_frntctrl)(value);
-        ALOGD("%s set tsx frntctrl %d",__FUNCTION__, value);
+        ALOGD("%s set tsx frntctrl %f [%d]", __FUNCTION__, scale, value);
         break;
     case DTS_PARAM_TSX_SRND_CTRL_I32:
         if (!pContext->gVXLibHandler) {
             return 0;
         }
         scale = *(float *)pValue;
-        value = FXP32(scale,3);
+        value = FXP32(scale, 3);
         (*pContext->gVirtualxapi.settsx_surroundctrl)(value);
-        ALOGD("%s set tsx surroundctrl %d",__FUNCTION__, value);
+        ALOGD("%s set tsx surroundctrl %f [%d]", __FUNCTION__, scale, value);
         break;
     case DTS_PARAM_VX_DC_ENABLE_I32:
         if (!pContext->gVXLibHandler) {
@@ -2551,16 +2679,16 @@ static int Virtualx_setParameter(vxContext *pContext, void *pParam, void *pValue
         }
         value = *(int32_t *)pValue;
         (*pContext->gVirtualxapi.settsx_dcenable)(value);
-        ALOGD("%s set tsx dcenable %d",__FUNCTION__, value);
+        ALOGD("%s set tsx dcenable %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_VX_DC_CONTROL_I32:
         if (!pContext->gVXLibHandler) {
             return 0;
         }
         scale = *(float *)pValue;
-        value = FXP32(scale,2);
+        value = FXP32(scale, 2);
         (*pContext->gVirtualxapi.settsx_dccontrol)(value);
-        ALOGD("%s set tsx dccontrol %d",__FUNCTION__, value);
+        ALOGD("%s set tsx dccontrol %f [%d]", __FUNCTION__, scale, value);
         break;
     case DTS_PARAM_VX_DEF_ENABLE_I32:
         if (!pContext->gVXLibHandler) {
@@ -2568,16 +2696,16 @@ static int Virtualx_setParameter(vxContext *pContext, void *pParam, void *pValue
         }
         value = *(int32_t *)pValue;
         (*pContext->gVirtualxapi.settsx_defenable)(value);
-        ALOGD("%s set tsx defenable %d",__FUNCTION__, value);
+        ALOGD("%s set tsx defenable %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_VX_DEF_CONTROL_I32:
         if (!pContext->gVXLibHandler) {
             return 0;
         }
         scale = *(float *)pValue;
-        value = FXP32(scale,2);
+        value = FXP32(scale, 2);
         (*pContext->gVirtualxapi.settsx_defcontrol)(value);
-        ALOGD("%s set tsx defcontrol %d",__FUNCTION__, value);
+        ALOGD("%s set tsx defcontrol %f [%d]", __FUNCTION__, scale, value);
         break;
     case DTS_PARAM_LOUDNESS_CONTROL_ENABLE_I32:
         if (!pContext->gVXLibHandler) {
@@ -2585,7 +2713,7 @@ static int Virtualx_setParameter(vxContext *pContext, void *pParam, void *pValue
         }
         value = *(int32_t *)pValue;
         (*pContext->gVirtualxapi.settruvolume_ctren)(value);
-        ALOGD("%s set truvolume ctren %d",__FUNCTION__, value);
+        ALOGD("%s set truvolume ctren %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_LOUDNESS_CONTROL_TARGET_LOUDNESS_I32:
         if (!pContext->gVXLibHandler) {
@@ -2593,7 +2721,7 @@ static int Virtualx_setParameter(vxContext *pContext, void *pParam, void *pValue
         }
         value = *(int32_t *)pValue;
         (*pContext->gVirtualxapi.settruvolume_ctrtarget)(value);
-        ALOGD("%s set truvolume ctrtarget %d",__FUNCTION__, value);
+        ALOGD("%s set truvolume ctrtarget %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_LOUDNESS_CONTROL_PRESET_I32:
         if (!pContext->gVXLibHandler) {
@@ -2601,7 +2729,7 @@ static int Virtualx_setParameter(vxContext *pContext, void *pParam, void *pValue
         }
         value = *(int32_t *)pValue;
         (*pContext->gVirtualxapi.settruvolume_ctrpreset)(value);
-        ALOGD("%s set truvolume ctrpreset %d",__FUNCTION__, value);
+        ALOGD("%s set truvolume ctrpreset %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_LOUDNESS_CONTROL_IO_MODE_I32:
          if (!pContext->gVXLibHandler) {
@@ -2609,50 +2737,62 @@ static int Virtualx_setParameter(vxContext *pContext, void *pParam, void *pValue
         }
         value = *(int32_t *)pValue;
         (*pContext->gVirtualxapi.setlc_inmode)(value);
-        ALOGD("%s set lc inmode %d",__FUNCTION__, value);
+        ALOGD("%s set lc inmode %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_MBHL_APP_FRT_LOWCROSS_F32:
         if (!pContext->gVXLibHandler) {
             return 0;
         }
-        pContext->lowcrossfreq = *(float*)pValue;
-        (*pContext->gVirtualxapi.setmbhl_FilterDesign)(pContext->lowcrossfreq,pContext->midcrossfreq);
-        ALOGD("%s set mbhl filter design low freq %f and mid freq %f",__FUNCTION__,pContext->lowcrossfreq,pContext->midcrossfreq);
+        scale = *(float*)pValue;
+        data->mbhl_midcrossfreq = (int32_t)scale;
+        (*pContext->gVirtualxapi.setmbhl_FilterDesign)(data->mbhl_lowcrossfreq, data->mbhl_midcrossfreq);
+        ALOGD("%s set mbhl filter design low freq %d and mid freq %d", __FUNCTION__,
+                data->mbhl_lowcrossfreq, data->mbhl_midcrossfreq);
         break;
     case DTS_PARAM_MBHL_APP_FRT_MIDCROSS_F32:
         if (!pContext->gVXLibHandler) {
             return 0;
         }
-        pContext->midcrossfreq = *(float*)pValue;
-        (*pContext->gVirtualxapi.setmbhl_FilterDesign)(pContext->lowcrossfreq,pContext->midcrossfreq);
-        ALOGD("%s set mbhl filter design low freq %f and mid freq %f",__FUNCTION__,pContext->lowcrossfreq,pContext->midcrossfreq);
+        scale = *(float*)pValue;
+        data->mbhl_midcrossfreq = (int32_t)scale;
+        (*pContext->gVirtualxapi.setmbhl_FilterDesign)(data->mbhl_lowcrossfreq, data->mbhl_midcrossfreq);
+        ALOGD("%s set mbhl filter design low freq %d and mid freq %d", __FUNCTION__,
+                data->mbhl_lowcrossfreq, data->mbhl_midcrossfreq);
         break;
     case DTS_PARAM_TBHDX_APP_SPKSIZE_I32:
         if (!pContext->gVXLibHandler) {
             return 0;
         }
-        pContext->spksize = *(int32_t *)pValue;
-        (*pContext->gVirtualxapi.gettbhdx_tempgain)(&basslvl);
-        (*pContext->gVirtualxapi.settbhd_FilterDesign)(pContext->spksize,((float)basslvl)/1073741824.0f,pContext->hpratio,pContext->extbass);
-        ALOGD("%s set tbhd filter design spksize %d  hpratio %f extbass %f",__FUNCTION__,pContext->spksize,pContext->hpratio,pContext->extbass);
+        data->custom_spksize = *(int32_t *)pValue;
+        (*pContext->gVirtualxapi.gettbhdx_tempgain)(&value);
+        (*pContext->gVirtualxapi.settbhd_FilterDesign)(data->custom_spksize,
+                value, data->custom_hpratio, data->custom_extbass);
+        ALOGD("%s set tbhd filter design spksize %d  hpratio %f extbass %f", __FUNCTION__,
+                data->custom_spksize, INT32P(data->custom_hpratio, 2), INT32P(data->custom_extbass, 2));
         break;
     case DTS_PARAM_TBHDX_APP_HPRATIO_F32:
         if (!pContext->gVXLibHandler) {
             return 0;
         }
-        pContext->hpratio = *(float *)pValue;
-        (*pContext->gVirtualxapi.gettbhdx_tempgain)(&basslvl);
-        (*pContext->gVirtualxapi.settbhd_FilterDesign)(pContext->spksize,((float)basslvl)/1073741824.0f,pContext->hpratio,pContext->extbass);
-        ALOGD("%s set tbhd filter design spksize %d  hpratio %f extbass %f",__FUNCTION__,pContext->spksize,pContext->hpratio,pContext->extbass);
+        scale = *(float*)pValue;
+        data->custom_hpratio = FXP32(scale, 2);
+        (*pContext->gVirtualxapi.gettbhdx_tempgain)(&value);
+        (*pContext->gVirtualxapi.settbhd_FilterDesign)(data->custom_spksize,
+                value, data->custom_hpratio, data->custom_extbass);
+        ALOGD("%s set tbhd filter design spksize %d  hpratio %f extbass %f", __FUNCTION__,
+                data->custom_spksize, INT32P(data->custom_hpratio, 2), INT32P(data->custom_extbass, 2));
         break;
     case DTS_PARAM_TBHDX_APP_EXTBASS_F32:
         if (!pContext->gVXLibHandler) {
             return 0;
         }
-        pContext->extbass = *(float *)pValue;
-        (*pContext->gVirtualxapi.gettbhdx_tempgain)(&basslvl);
-        (*pContext->gVirtualxapi.settbhd_FilterDesign)(pContext->spksize,((float)basslvl)/1073741824.0f,pContext->hpratio,pContext->extbass);
-        ALOGD("%s set tbhd filter design spksize %d  hpratio %f extbass %f",__FUNCTION__,pContext->spksize,pContext->hpratio,pContext->extbass);
+        scale = *(float*)pValue;
+        data->custom_extbass = FXP32(scale, 2);
+        (*pContext->gVirtualxapi.gettbhdx_tempgain)(&value);
+        (*pContext->gVirtualxapi.settbhd_FilterDesign)(data->custom_spksize,
+                value, data->custom_hpratio, data->custom_extbass);
+        ALOGD("%s set tbhd filter design spksize %d  hpratio %f extbass %f", __FUNCTION__,
+                data->custom_spksize, INT32P(data->custom_hpratio, 2), INT32P(data->custom_extbass, 2));
         break;
     case DTS_PARAM_AEQ_ENABLE_I32:
         if (!pContext->gVXLibHandler) {
@@ -2660,7 +2800,7 @@ static int Virtualx_setParameter(vxContext *pContext, void *pParam, void *pValue
         }
         value = *(int32_t *)pValue;
         (*pContext->gVirtualxapi.seteq_enable)(value);
-        ALOGD("%s set eq enable %d",__FUNCTION__, value);
+        ALOGD("%s set eq enable %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_AEQ_DISCARD_I32:
         if (!pContext->gVXLibHandler) {
@@ -2668,40 +2808,40 @@ static int Virtualx_setParameter(vxContext *pContext, void *pParam, void *pValue
         }
         value = *(int32_t *)pValue;
         (*pContext->gVirtualxapi.seteq_discard)(value);
-        ALOGD("%s set eq discard %d",__FUNCTION__, value);
+        ALOGD("%s set eq discard %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_AEQ_INPUT_GAIN_I16:
         if (!pContext->gVXLibHandler) {
             return 0;
         }
         scale = *(float *)pValue;
-        value = FXP16(scale,1);
+        value = FXP16(scale, 1);
         if (value > 32767)
             value = 32767;
         (*pContext->gVirtualxapi.seteq_inputG)(value);
-        ALOGD("%s set eq input gain %d",__FUNCTION__, value);
+        ALOGD("%s set eq input gain %f [%d]", __FUNCTION__, scale, value);
         break;
     case DTS_PARAM_AEQ_OUTPUT_GAIN_I16:
         if (!pContext->gVXLibHandler) {
             return 0;
         }
         scale = *(float *)pValue;
-        value = FXP16(scale,1);
+        value = FXP16(scale, 1);
         if (value > 32767)
             value = 32767;
         (*pContext->gVirtualxapi.seteq_outputG)(value);
-        ALOGD("%s set eq output gain %d",__FUNCTION__, value);
+        ALOGD("%s set eq output gain %f [%d]", __FUNCTION__, scale, value);
         break;
     case DTS_PARAM_AEQ_BYPASS_GAIN_I16:
         if (!pContext->gVXLibHandler) {
             return 0;
         }
         scale = *(float *)pValue;
-        value = FXP16(scale,1);
+        value = FXP16(scale, 1);
         if (value > 32767)
             value = 32767;
         (*pContext->gVirtualxapi.seteq_bypassG)(value);
-        ALOGD("%s set eq bypass gain %d",__FUNCTION__, value);
+        ALOGD("%s set eq bypass gain %f [%d]", __FUNCTION__, scale, value);
         break;
     case DTS_PARAM_AEQ_LR_LINK_I32:
         if (!pContext->gVXLibHandler) {
@@ -2709,7 +2849,7 @@ static int Virtualx_setParameter(vxContext *pContext, void *pParam, void *pValue
         }
         value = *(int32_t*)pValue;
         (*pContext->gVirtualxapi.seteq_band)(0,(void*)&value);
-        ALOGD("%s set eq link flag is %d",__FUNCTION__, value);
+        ALOGD("%s set eq link flag is %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_AEQ_BAND_Fre:
         if (!pContext->gVXLibHandler) {
@@ -2745,9 +2885,10 @@ static int Virtualx_setParameter(vxContext *pContext, void *pParam, void *pValue
         }
         value = *(int32_t *)pValue;
         (*pContext->gVirtualxapi.gettsx_discard)(&tsx_discard);
-        /* Set input channel of Truvolume & VXlib and update out to dts decoder */
-        /* two case force audio output stereo: 1) all VX bypass 2) TSX discard */
-        if (value == 6 && data->enable && !tsx_discard) {
+        (*pContext->gVirtualxapi.getvxlib1_enable)(&vxlib1_enable);
+        /* Set input channel of Truvoulme & VXlib and update out to dts decoder */
+        /* 3 cases force audio output stereo: 1) all VX bypass 2) TSX discard 3) VX lib disable*/
+        if (value == 6 && data->enable && !tsx_discard && vxlib1_enable) {
             (*pContext->gVirtualxapi.setlc_inmode)(4);
             (*pContext->gVirtualxapi.setvxlib1_inmode)(1);
             pContext->ch_num = 6;
@@ -2757,8 +2898,8 @@ static int Virtualx_setParameter(vxContext *pContext, void *pParam, void *pValue
             pContext->ch_num = 2;
         }
 
-        ALOGI("Set VX input channel: %d, VX is enable = %d, tsx_discard = %d",
-                pContext->ch_num, data->enable, tsx_discard);
+        ALOGI("Set VX input channel: %d, VX is enable = %d, tsx_discard = %d, vxlib1_enable = %d",
+                pContext->ch_num, data->enable, tsx_discard, vxlib1_enable);
 
         return pContext->ch_num;
         break;
@@ -2788,7 +2929,7 @@ static int Virtualx_setParameter(vxContext *pContext, void *pParam, void *pValue
         else if (scale > 1.0)
             scale = 1.0;
         ALOGV("scale2 is %f",scale);
-        value = FXP32(scale,2);
+        value = FXP32(scale, 2);
         data->headroom_gain = value;
         scale = *p++;
         if (scale < 0.5)
@@ -2796,7 +2937,7 @@ static int Virtualx_setParameter(vxContext *pContext, void *pParam, void *pValue
         else if (scale > 4.0)
             scale = 4.0;
         ALOGV("scale3 is %f",scale);
-        value = FXP32(scale,4);
+        value = FXP32(scale, 4);
         //data->output_gain = value;
         value = (int32_t)*p++;
         if (value < 0)
@@ -2825,7 +2966,7 @@ static int Virtualx_setParameter(vxContext *pContext, void *pParam, void *pValue
         else if (scale > 2.0)
             scale = 2.0;
         ALOGV("scale7 is %f",scale);
-        value = FXP32(scale,3);
+        value = FXP32(scale, 3);
         data->frontwidening_control = value;
         scale = *p;
         if (scale < 0.5)
@@ -2833,7 +2974,7 @@ static int Virtualx_setParameter(vxContext *pContext, void *pParam, void *pValue
         else if (scale > 2.0)
             scale = 2.0;
         ALOGV("scale8 is %f",scale);
-        value = FXP32(scale,3);
+        value = FXP32(scale, 3);
         data->surroundwidening_control = value;
         break;
     case AUDIO_DTS_PARAM_TYPE_CC3D:
@@ -2854,7 +2995,7 @@ static int Virtualx_setParameter(vxContext *pContext, void *pParam, void *pValue
         else if (scale > 1.0)
             scale = 1.0;
         ALOGV("scale2 is %f",scale);
-        value = FXP32(scale,2);
+        value = FXP32(scale, 2);
         data->headroom_gain = value;
         scale = *p++;
         if (scale < 0.5)
@@ -2862,7 +3003,7 @@ static int Virtualx_setParameter(vxContext *pContext, void *pParam, void *pValue
         else if (scale > 4.0)
             scale = 4.0;
         ALOGV("scale3 is %f",scale);
-        value = FXP32(scale,4);
+        value = FXP32(scale, 4);
         //data->output_gain = value;
         value = (int32_t)*p++;
         if (value < 0)
@@ -2898,7 +3039,7 @@ static int Virtualx_setParameter(vxContext *pContext, void *pParam, void *pValue
         else if (scale > 2.0)
             scale = 2.0;
         ALOGV("scale8 is %f",scale);
-        value = FXP32(scale,3);
+        value = FXP32(scale, 3);
         data->heightmix_coeff = value;
         break;
     case AUDIO_DTS_PARAM_TYPE_TRU_BASS:
@@ -2919,7 +3060,7 @@ static int Virtualx_setParameter(vxContext *pContext, void *pParam, void *pValue
         else if (scale > 1.0)
             scale = 1.0;
         ALOGV("scale2 is %f",scale);
-        value = FXP32(scale,2);
+        value = FXP32(scale, 2);
         data->headroom_gain = value;
         scale = *p++;
         if (scale < 0.5)
@@ -2927,7 +3068,7 @@ static int Virtualx_setParameter(vxContext *pContext, void *pParam, void *pValue
         else if (scale > 4.0)
             scale = 4.0;
         ALOGV("scale3 is %f",scale);
-        value = FXP32(scale,4);
+        value = FXP32(scale, 4);
         //data->output_gain = value;
         value = (int32_t)*p++;
         if (value < 0)
@@ -2956,7 +3097,7 @@ static int Virtualx_setParameter(vxContext *pContext, void *pParam, void *pValue
         else if (scale > 1.0)
             scale = 1.0;
         ALOGV("scale7 is %f",scale);
-        value = FXP32(scale,2);
+        value = FXP32(scale, 2);
         MAX(value, GAIN_MAX);
         MIN(value, GAIN_MIN);
         data->temporal_gain = value;
@@ -2966,7 +3107,7 @@ static int Virtualx_setParameter(vxContext *pContext, void *pParam, void *pValue
         else if (scale > 1.0)
             scale = 1.0;
         ALOGV("scale8 is %f",scale);
-        value = FXP32(scale,2);
+        value = FXP32(scale, 2);
         MAX(value, GAIN_MAX);
         data->max_gain = value;
         value = (int32_t)*p++;
@@ -2982,7 +3123,7 @@ static int Virtualx_setParameter(vxContext *pContext, void *pParam, void *pValue
         else if (value > 1)
             value = 1;
         ALOGV("value10 is %d",value);
-        data->highpass_enble = value;
+        data->highpass_enable = value;
         break;
     case AUDIO_DTS_PARAM_TYPE_TRU_DIALOG:
         if (!pContext->gVXLibHandler) {
@@ -2998,7 +3139,7 @@ static int Virtualx_setParameter(vxContext *pContext, void *pParam, void *pValue
         else if (scale > 1.0)
             scale = 1.0;
         ALOGV("scale2 is %f",scale);
-        value = FXP32(scale,2);
+        value = FXP32(scale, 2);
         data->headroom_gain = value;
         scale = *p++;
         if (scale < 0.5)
@@ -3006,7 +3147,7 @@ static int Virtualx_setParameter(vxContext *pContext, void *pParam, void *pValue
         else if (scale > 4.0)
             scale = 4.0;
         ALOGV("scale3 is %f",scale);
-        value = FXP32(scale,4);
+        value = FXP32(scale, 4);
         //data->output_gain = value;
         value = (int32_t)*p++;
         if (value < 0)
@@ -3021,7 +3162,7 @@ static int Virtualx_setParameter(vxContext *pContext, void *pParam, void *pValue
         else if (scale > 2.0)
             scale = 2.0;
         ALOGV("scale5 is %f",scale);
-        value = FXP32(scale,3);
+        value = FXP32(scale, 3);
         data->phantomcenter_mixlevel = value;
         scale = *p++;
         if (scale < 1.0)
@@ -3029,7 +3170,7 @@ static int Virtualx_setParameter(vxContext *pContext, void *pParam, void *pValue
         else if (scale > 2.0)
             scale = 2.0;
         ALOGV("scale6 is %f",scale);
-        value = FXP32(scale,3);
+        value = FXP32(scale, 3);
         data->center_gain = value;
         value = (int32_t)*p++;
         if (value < 0)
@@ -3044,10 +3185,10 @@ static int Virtualx_setParameter(vxContext *pContext, void *pParam, void *pValue
         else if (scale > 1.0)
             scale = 1.0;
         ALOGV("scale8 is %f",scale);
-        value = FXP32(scale,2);
+        value = FXP32(scale, 2);
         data->vxdialogclarity_level = value;
         break;
-    case AUDIO_DTS_PARAM_TYPE_DEFINATION:
+    case AUDIO_DTS_PARAM_TYPE_DEFINITION:
         if (!pContext->gVXLibHandler) {
             return 0;
         }
@@ -3065,7 +3206,7 @@ static int Virtualx_setParameter(vxContext *pContext, void *pParam, void *pValue
         else if (scale > 1.0)
             scale = 1.0;
         ALOGV("scale2 is %f",scale);
-        value = FXP32(scale,2);
+        value = FXP32(scale, 2);
         data->headroom_gain = value;
         scale = *p++;
         if (scale < 0.5)
@@ -3073,7 +3214,7 @@ static int Virtualx_setParameter(vxContext *pContext, void *pParam, void *pValue
         else if (scale > 4.0)
             scale = 4.0;
         ALOGV("scale3 is %f",scale);
-        value = FXP32(scale,4);
+        value = FXP32(scale, 4);
         data->output_gain = value;
         value = (int32_t)*p++;
         if (value < 0)
@@ -3095,11 +3236,11 @@ static int Virtualx_setParameter(vxContext *pContext, void *pParam, void *pValue
         else if (scale > 1.0)
             scale = 1.0;
         ALOGV("scale6 is %f",scale);
-        value = FXP32(scale,2);
+        value = FXP32(scale, 2);
         data->vxdefinition_level = value;
         {
             (*pContext->gVirtualxapi.setvxlib1_enable)(data->vxlib_enable);
-            (*pContext->gVirtualxapi.setvxlib1_headroomgain)(data->headroom_gain);
+            (*pContext->gVirtualxapi.setvxlib1_heardroomgain)(data->headroom_gain);
             //(*pContext->gVirtualxapi.setvxlib1_procoutgain)(data->output_gain);
             (*pContext->gVirtualxapi.settsx_enable)(data->vxtrusurround_enable);
             (*pContext->gVirtualxapi.settsx_pssvmtrxenable)(data->upmixer_enable);
@@ -3118,7 +3259,7 @@ static int Virtualx_setParameter(vxContext *pContext, void *pParam, void *pValue
             (*pContext->gVirtualxapi.settbhdx_tempgain)(data->temporal_gain);
             (*pContext->gVirtualxapi.settbhdx_maxgain)(data->max_gain);
             (*pContext->gVirtualxapi.settbhdx_hporder)(data->hpfo);
-            (*pContext->gVirtualxapi.settbhdx_hpenable)(data->highpass_enble);
+            (*pContext->gVirtualxapi.settbhdx_hpenable)(data->highpass_enable);
             //(*pContext->gVirtualxapi.setvxlib1_procoutgain)(data->output_gain);
             //(*pContext->gVirtualxapi.settsx_enable)(data->vxtrusurround_enable);
             (*pContext->gVirtualxapi.settsx_lprgain)(data->phantomcenter_mixlevel);
@@ -3158,6 +3299,9 @@ static int Virtualx_setParameter(vxContext *pContext, void *pParam, void *pValue
         ALOGV("value3 is %d",value);
         (*pContext->gVirtualxapi.settruvolume_ctrpreset)(value);
         break;
+    case AUDIO_DTS_ALL_PARAM_DUMP:
+        dump(pContext);
+        break;
     default:
         ALOGE("%s: unknown param %08x", __FUNCTION__, param);
         return -EINVAL;
@@ -3165,867 +3309,388 @@ static int Virtualx_setParameter(vxContext *pContext, void *pParam, void *pValue
     return 0;
 }
 
-static int Virtualx_getParameter(vxContext *pContext, void *pParam, size_t *pValueSize,void *pValue)
+static int Virtualx_getParameter(vxContext *pContext, void *pParam, size_t *pValueSize, void *pValue)
 {
     uint32_t param = *(uint32_t *)pParam;
     int32_t value;
     vxdata *data = &pContext->gvxdata;
+
+    if (*pValueSize < sizeof(uint32_t)) {
+        *pValueSize = 0;
+        return -EINVAL;
+    }
+    if (!pContext->gVXLibHandler) {
+        return 0;
+    }
+
     switch (param) {
     case VIRTUALX_PARAM_ENABLE:
-        if (*pValueSize < sizeof(uint32_t)) {
-            *pValueSize = 0;
-            return -EINVAL;
-        }
-        if (!pContext->gVXLibHandler) {
-            return 0;
-        }
         value = data->enable;
         *(uint32_t *) pValue = value;
         ALOGD("%s: Get status -> %s", __FUNCTION__, VXStatusstr[value]);
         break;
     case VIRTUALX_PARAM_DIALOGCLARITY_MODE:
-         if (*pValueSize < sizeof(uint32_t)) {
-            *pValueSize = 0;
-            return -EINVAL;
-        }
-        if (!pContext->gVXLibHandler) {
-            return 0;
-        }
         value = data->dialogclarity_mode;
         *(uint32_t *) pValue = value;
-        ALOGD("%s:dialogclarity mode is %s",__FUNCTION__,VXDialogClarityModestr[value]);
+        ALOGD("%s:dialogclarity mode is %s", __FUNCTION__, VXDialogClarityModestr[value]);
         break;
     case VIRTUALX_PARAM_SURROUND_MODE:
-         if (*pValueSize < sizeof(uint32_t)) {
-            *pValueSize = 0;
-            return -EINVAL;
-        }
-        if (!pContext->gVXLibHandler) {
-            return 0;
-        }
         value = data->surround_mode;
         *(uint32_t *) pValue = value;
-        ALOGD("%s: Get Surround Mode %s", __FUNCTION__,VXSurroundModestr[data->surround_mode]);
+        ALOGD("%s: Get Surround Mode %s", __FUNCTION__, VXSurroundModestr[data->surround_mode]);
         break;
     case DTS_PARAM_MBHL_ENABLE_I32:
-        if (*pValueSize < sizeof(uint32_t)) {
-            *pValueSize = 0;
-            return -EINVAL;
-        }
-        if (!pContext->gVXLibHandler) {
-            return 0;
-        }
         (*pContext->gVirtualxapi.getmbhl_enable)(&value);
         *(int32_t *) pValue = value;
         ALOGD("%s get mbhl enable is %d", __FUNCTION__, value);
         break;
-     case DTS_PARAM_MBHL_BYPASS_GAIN_I32:
-        if (*pValueSize < sizeof(uint32_t)) {
-            *pValueSize = 0;
-            return -EINVAL;
-        }
-        if (!pContext->gVXLibHandler) {
-            return 0;
-        }
+    case DTS_PARAM_MBHL_BYPASS_GAIN_I32:
         (*pContext->gVirtualxapi.getmbhl_bypassgain)(&value);
         *(int32_t *) pValue = value;
         ALOGD("%s get mbhlbypassgain %d", __FUNCTION__, value);
         break;
-     case DTS_PARAM_MBHL_REFERENCE_LEVEL_I32:
-        if (*pValueSize < sizeof(uint32_t)) {
-            *pValueSize = 0;
-            return -EINVAL;
-        }
-        if (!pContext->gVXLibHandler) {
-            return 0;
-        }
+    case DTS_PARAM_MBHL_REFERENCE_LEVEL_I32:
         (*pContext->gVirtualxapi.getmbhl_reflevel)(&value);
         *(int32_t *) pValue = value;
         ALOGD("%s get mbhl reflevel %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_MBHL_VOLUME_I32:
-        if (*pValueSize < sizeof(uint32_t)) {
-            *pValueSize = 0;
-            return -EINVAL;
-        }
-        if (!pContext->gVXLibHandler) {
-            return 0;
-        }
         (*pContext->gVirtualxapi.getmbhl_volume)(&value);
         *(int32_t *) pValue = value;
-        ALOGD("%s get mbhl volume is %d",__FUNCTION__, value);
+        ALOGD("%s get mbhl volume is %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_MBHL_VOLUME_STEP_I32:
-        if (*pValueSize < sizeof(uint32_t)) {
-            *pValueSize = 0;
-            return -EINVAL;
-        }
-        if (!pContext->gVXLibHandler) {
-            return 0;
-        }
         (*pContext->gVirtualxapi.getmbhl_volumestep)(&value);
         *(int32_t *) pValue = value;
-        ALOGD("%s get mbhl volumestep is %d",__FUNCTION__, value);
+        ALOGD("%s get mbhl volumestep is %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_MBHL_BALANCE_STEP_I32:
-        if (*pValueSize < sizeof(uint32_t)) {
-            *pValueSize = 0;
-            return -EINVAL;
-        }
-        if (!pContext->gVXLibHandler) {
-            return 0;
-        }
         (*pContext->gVirtualxapi.getmbhl_balancestep)(&value);
         *(int32_t *) pValue = value;
-        ALOGD("%s get mbhl balancestep is %d",__FUNCTION__, value);
+        ALOGD("%s get mbhl balancestep is %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_MBHL_OUTPUT_GAIN_I32:
-        if (*pValueSize < sizeof(uint32_t)) {
-            *pValueSize = 0;
-            return -EINVAL;
-        }
-        if (!pContext->gVXLibHandler) {
-            return 0;
-        }
         (*pContext->gVirtualxapi.getmbhl_outputgain)(&value);
         *(int32_t *) pValue = value;
-        ALOGD("%s get mbhl outputgain is %d",__FUNCTION__, value);
+        ALOGD("%s get mbhl outputgain is %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_MBHL_MODE_I32:
-        if (*pValueSize < sizeof(uint32_t)) {
-            *pValueSize = 0;
-            return -EINVAL;
-        }
-        if (!pContext->gVXLibHandler) {
-            return 0;
-        }
         (*pContext->gVirtualxapi.getmbhl_mode)(&value);
         *(int32_t *) pValue = value;
-        ALOGD("%s get mbhl mode is %d",__FUNCTION__, value);
+        ALOGD("%s get mbhl mode is %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_MBHL_PROCESS_DISCARD_I32:
-        if (*pValueSize < sizeof(uint32_t)) {
-            *pValueSize = 0;
-            return -EINVAL;
-        }
-        if (!pContext->gVXLibHandler) {
-            return 0;
-        }
         (*pContext->gVirtualxapi.getmbhl_processdiscard)(&value);
         *(int32_t *) pValue = value;
-        ALOGD("%s get mbhl process discard is %d",__FUNCTION__, value);
+        ALOGD("%s get mbhl process discard is %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_MBHL_CROSS_LOW_I32:
-        if (*pValueSize < sizeof(uint32_t)) {
-            *pValueSize = 0;
-            return -EINVAL;
-        }
-        if (!pContext->gVXLibHandler) {
-            return 0;
-        }
         (*pContext->gVirtualxapi.getmbhl_lowcross)(&value);
         *(int32_t *) pValue = value;
-        ALOGD("%s get mbhl lowcross is %d",__FUNCTION__, value);
+        ALOGD("%s get mbhl lowcross is %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_MBHL_CROSS_MID_I32:
-        if (*pValueSize < sizeof(uint32_t)) {
-            *pValueSize = 0;
-            return -EINVAL;
-        }
-        if (!pContext->gVXLibHandler) {
-            return 0;
-        }
         (*pContext->gVirtualxapi.getmbhl_crossmid)(&value);
         *(int32_t *) pValue = value;
-        ALOGD("%s get mbhl crossmid is %d",__FUNCTION__, value);
+        ALOGD("%s get mbhl crossmid is %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_MBHL_COMP_ATTACK_I32:
-        if (*pValueSize < sizeof(uint32_t)) {
-            *pValueSize = 0;
-            return -EINVAL;
-        }
-        if (!pContext->gVXLibHandler) {
-            return 0;
-        }
-        (*pContext->gVirtualxapi.getmbhl_compattack)(&value);
+        (*pContext->gVirtualxapi.getmbhl_compattrack)(&value);
         *(int32_t *) pValue = value;
         ALOGD("%s get mbhl compattack is %d",__FUNCTION__, value);
         break;
     case DTS_PARAM_MBHL_COMP_LOW_RELEASE_I32:
-        if (*pValueSize < sizeof(uint32_t)) {
-            *pValueSize = 0;
-            return -EINVAL;
-        }
-        if (!pContext->gVXLibHandler) {
-            return 0;
-        }
         (*pContext->gVirtualxapi.getmbhl_lowrelease)(&value);
         *(int32_t *) pValue = value;
-        ALOGD("%s get mbhl lowrelease is %d",__FUNCTION__, value);
+        ALOGD("%s get mbhl lowrelease is %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_MBHL_COMP_LOW_RATIO_I32:
-        if (*pValueSize < sizeof(uint32_t)) {
-            *pValueSize = 0;
-            return -EINVAL;
-        }
-        if (!pContext->gVXLibHandler) {
-            return 0;
-        }
         (*pContext->gVirtualxapi.getmbhl_complowratio)(&value);
         *(int32_t *) pValue = value;
-        ALOGD("%s get mbhl complowratio is %d",__FUNCTION__, value);
+        ALOGD("%s get mbhl complowratio is %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_MBHL_COMP_LOW_THRESH_I32:
-        if (*pValueSize < sizeof(uint32_t)) {
-            *pValueSize = 0;
-            return -EINVAL;
-        }
-        if (!pContext->gVXLibHandler) {
-            return 0;
-        }
         (*pContext->gVirtualxapi.getmbhl_complowthresh)(&value);
         *(int32_t *) pValue = value;
-        ALOGD("%s get mbhl complowthresh is %d",__FUNCTION__, value);
+        ALOGD("%s get mbhl complowthresh is %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_MBHL_COMP_LOW_MAKEUP_I32:
-        if (*pValueSize < sizeof(uint32_t)) {
-            *pValueSize = 0;
-            return -EINVAL;
-        }
-        if (!pContext->gVXLibHandler) {
-            return 0;
-        }
         (*pContext->gVirtualxapi.getmbhl_lowmakeup)(&value);
         *(int32_t *) pValue = value;
-        ALOGD("%s get mbhl lowmakeup is %d",__FUNCTION__, value);
+        ALOGD("%s get mbhl lowmakeup is %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_MBHL_COMP_MID_RELEASE_I32:
-        if (*pValueSize < sizeof(uint32_t)) {
-            *pValueSize = 0;
-            return -EINVAL;
-        }
-        if (!pContext->gVXLibHandler) {
-            return 0;
-        }
         (*pContext->gVirtualxapi.getmbhl_compmidrelease)(&value);
         *(int32_t *) pValue = value;
-        ALOGD("%s get mbhl compmidrelease is %d",__FUNCTION__, value);
+        ALOGD("%s get mbhl compmidrelease is %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_MBHL_COMP_MID_RATIO_I32:
-        if (*pValueSize < sizeof(uint32_t)) {
-            *pValueSize = 0;
-            return -EINVAL;
-        }
-        if (!pContext->gVXLibHandler) {
-            return 0;
-        }
         (*pContext->gVirtualxapi.getmbhl_midratio)(&value);
         *(int32_t *) pValue = value;
-        ALOGD("%s get mbhl midratio is %d",__FUNCTION__, value);
+        ALOGD("%s get mbhl midratio is %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_MBHL_COMP_MID_THRESH_I32:
-        if (*pValueSize < sizeof(uint32_t)) {
-            *pValueSize = 0;
-            return -EINVAL;
-        }
-        if (!pContext->gVXLibHandler) {
-            return 0;
-        }
         (*pContext->gVirtualxapi.getmbhl_compmidthresh)(&value);
         *(int32_t *) pValue = value;
-        ALOGD("%s get mbhl compmidthresh is %d",__FUNCTION__, value);
+        ALOGD("%s get mbhl compmidthresh is %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_MBHL_COMP_MID_MAKEUP_I32:
-        if (*pValueSize < sizeof(uint32_t)) {
-            *pValueSize = 0;
-            return -EINVAL;
-        }
-        if (!pContext->gVXLibHandler) {
-            return 0;
-        }
         (*pContext->gVirtualxapi.getmbhl_compmidmakeup)(&value);
         *(int32_t *) pValue = value;
-        ALOGD("%s get mbhl compmidmakeup is %d",__FUNCTION__, value);
+        ALOGD("%s get mbhl compmidmakeup is %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_MBHL_COMP_HIGH_RELEASE_I32:
-        if (*pValueSize < sizeof(uint32_t)) {
-            *pValueSize = 0;
-            return -EINVAL;
-        }
-        if (!pContext->gVXLibHandler) {
-            return 0;
-        }
-
-        value = *(int32_t *)pValue;
         (*pContext->gVirtualxapi.getmbhl_comphighrelease)(&value);
         *(int32_t *) pValue = value;
-        ALOGD("%s get mbhl comphighrelease is %d",__FUNCTION__, value);
+        ALOGD("%s get mbhl comphighrelease is %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_MBHL_COMP_HIGH_RATIO_I32:
-        if (*pValueSize < sizeof(uint32_t)) {
-            *pValueSize = 0;
-            return -EINVAL;
-        }
-        if (!pContext->gVXLibHandler) {
-            return 0;
-        }
         (*pContext->gVirtualxapi.getmbhl_comphighratio)(&value);
         *(int32_t *) pValue = value;
-        ALOGD("%s get mbhl comphighratio is %d",__FUNCTION__, value);
+        ALOGD("%s get mbhl comphighratio is %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_MBHL_COMP_HIGH_THRESH_I32:
-         if (*pValueSize < sizeof(uint32_t)) {
-            *pValueSize = 0;
-            return -EINVAL;
-        }
-        if (!pContext->gVXLibHandler) {
-            return 0;
-        }
         (*pContext->gVirtualxapi.getmbhl_comphighthresh)(&value);
         *(int32_t *) pValue = value;
-        ALOGD("%s get mbhl comphighthresh is %d",__FUNCTION__, value);
+        ALOGD("%s get mbhl comphighthresh is %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_MBHL_COMP_HIGH_MAKEUP_I32:
-        if (*pValueSize < sizeof(uint32_t)) {
-            *pValueSize = 0;
-            return -EINVAL;
-        }
-        if (!pContext->gVXLibHandler) {
-            return 0;
-        }
         (*pContext->gVirtualxapi.getmbhl_comphighmakeup)(&value);
         *(int32_t *) pValue = value;
-        ALOGD("%s get mbhl comphighmakeup is %d",__FUNCTION__, value);
+        ALOGD("%s get mbhl comphighmakeup is %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_MBHL_BOOST_I32:
-        if (*pValueSize < sizeof(uint32_t)) {
-            *pValueSize = 0;
-            return -EINVAL;
-        }
-        if (!pContext->gVXLibHandler) {
-            return 0;
-        }
         (*pContext->gVirtualxapi.getmbhl_boost)(&value);
         *(int32_t *) pValue = value;
-        ALOGD("%s get mbhl boost is %d",__FUNCTION__, value);
+        ALOGD("%s get mbhl boost is %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_MBHL_THRESHOLD_I32:
-        if (*pValueSize < sizeof(uint32_t)) {
-            *pValueSize = 0;
-            return -EINVAL;
-        }
-        if (!pContext->gVXLibHandler) {
-            return 0;
-        }
         (*pContext->gVirtualxapi.getmbhl_threshold)(&value);
         *(int32_t *) pValue = value;
-        ALOGD("%s get mbhl threshold is %d",__FUNCTION__, value);
+        ALOGD("%s get mbhl threshold is %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_MBHL_SLOW_OFFSET_I32:
-        if (*pValueSize < sizeof(uint32_t)) {
-            *pValueSize = 0;
-            return -EINVAL;
-        }
-        if (!pContext->gVXLibHandler) {
-            return 0;
-        }
         (*pContext->gVirtualxapi.getmbhl_slowoffset)(&value);
-        ALOGD("%s get mbhl slowoffset %d",__FUNCTION__, value);
+        ALOGD("%s get mbhl slowoffset %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_MBHL_FAST_ATTACK_I32:
-        if (*pValueSize < sizeof(uint32_t)) {
-            *pValueSize = 0;
-            return -EINVAL;
-        }
-        if (!pContext->gVXLibHandler) {
-            return 0;
-        }
         (*pContext->gVirtualxapi.getmbhl_fastattack)(&value);
         *(int32_t *) pValue = value;
-        ALOGD("%s get mbhl fastattack %d",__FUNCTION__, value);
+        ALOGD("%s get mbhl fastattackt %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_MBHL_FAST_RELEASE_I32:
-        if (*pValueSize < sizeof(uint32_t)) {
-            *pValueSize = 0;
-            return -EINVAL;
-        }
-        if (!pContext->gVXLibHandler) {
-            return 0;
-        }
         (*pContext->gVirtualxapi.getmbhl_fastrelease)(&value);
         *(int32_t *) pValue = value;
-        ALOGD("%s get mbhl fastrelease %d",__FUNCTION__, value);
+        ALOGD("%s get mbhl fastrelease %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_MBHL_SLOW_ATTACK_I32:
-        if (*pValueSize < sizeof(uint32_t)) {
-            *pValueSize = 0;
-            return -EINVAL;
-        }
-        if (!pContext->gVXLibHandler) {
-            return 0;
-        }
-        (*pContext->gVirtualxapi.getmbhl_slowattack)(&value);
+        (*pContext->gVirtualxapi.getmbhl_slowattrack)(&value);
         *(int32_t *) pValue = value;
         ALOGD("%s get mbhl slowattack %d",__FUNCTION__, value);
         break;
     case DTS_PARAM_MBHL_SLOW_RELEASE_I32:
-        if (*pValueSize < sizeof(uint32_t)) {
-            *pValueSize = 0;
-            return -EINVAL;
-        }
-        if (!pContext->gVXLibHandler) {
-            return 0;
-        }
-
-        value = *(int32_t *)pValue;
-        (*pContext->gVirtualxapi.setmbhl_slowrelease)(value);
-        ALOGD("%s set mbhl slowrelease %d",__FUNCTION__, value);
+        (*pContext->gVirtualxapi.getmbhl_slowrelease)(&value);
+        *(int32_t *) pValue = value;
+        ALOGD("%s set mbhl slowrelease %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_MBHL_DELAY_I32:
-        if (*pValueSize < sizeof(uint32_t)) {
-            *pValueSize = 0;
-            return -EINVAL;
-        }
-        if (!pContext->gVXLibHandler) {
-            return 0;
-        }
         (*pContext->gVirtualxapi.getmbhl_delay)(&value);
         *(int32_t *) pValue = value;
-        ALOGD("%s get mbhl delay %d",__FUNCTION__, value);
+        ALOGD("%s get mbhl delay %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_MBHL_ENVELOPE_FREQUENCY_I32:
-        if (*pValueSize < sizeof(uint32_t)) {
-            *pValueSize = 0;
-            return -EINVAL;
-        }
-        if (!pContext->gVXLibHandler) {
-            return 0;
-        }
-
-        value = *(int32_t *)pValue;
         (*pContext->gVirtualxapi.getmbhl_envelopefre)(&value);
         *(int32_t *) pValue = value;
-        ALOGD("%s get mbhl envelopefre %d",__FUNCTION__, value);
+        ALOGD("%s get mbhl envelopefre %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_TBHDX_ENABLE_I32:
-        if (*pValueSize < sizeof(uint32_t)) {
-            *pValueSize = 0;
-            return -EINVAL;
-        }
-        if (!pContext->gVXLibHandler) {
-            return 0;
-        }
         (*pContext->gVirtualxapi.gettbhdx_enable)(&value);
         *(int32_t *) pValue = value;
-        ALOGD("%s get tbhdx enable %d",__FUNCTION__, value);
+        ALOGD("%s get tbhdx enable %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_TBHDX_MONO_MODE_I32:
-        if (*pValueSize < sizeof(uint32_t)) {
-            *pValueSize = 0;
-            return -EINVAL;
-        }
-        if (!pContext->gVXLibHandler) {
-            return 0;
-        }
         (*pContext->gVirtualxapi.gettbhdx_monomode)(&value);
         *(int32_t *) pValue = value;
-        ALOGD("%s get tbhdx monomode %d",__FUNCTION__, value);
+        ALOGD("%s get tbhdx monomode %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_TBHDX_MAXGAIN_I32:
-        if (*pValueSize < sizeof(uint32_t)) {
-            *pValueSize = 0;
-            return -EINVAL;
-        }
-        if (!pContext->gVXLibHandler) {
-            return 0;
-        }
         (*pContext->gVirtualxapi.gettbhdx_maxgain)(&value);
         *(int32_t *) pValue = value;
-        ALOGD("%s get tbhdx maxgain %d",__FUNCTION__, value);
+        ALOGD("%s get tbhdx maxgain %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_TBHDX_SPKSIZE_I32:
-        if (*pValueSize < sizeof(uint32_t)) {
-            *pValueSize = 0;
-            return -EINVAL;
-        }
-        if (!pContext->gVXLibHandler) {
-            return 0;
-        }
         (*pContext->gVirtualxapi.gettbhdx_spksize)(&value);
         *(int32_t *) pValue = value;
-        ALOGD("%s get tbhdx spksize %d",__FUNCTION__, value);
+        ALOGD("%s get tbhdx spksize %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_TBHDX_HP_ENABLE_I32:
-        if (*pValueSize < sizeof(uint32_t)) {
-            *pValueSize = 0;
-            return -EINVAL;
-        }
-        if (!pContext->gVXLibHandler) {
-            return 0;
-        }
         (*pContext->gVirtualxapi.gettbhdx_hpenable)(&value);
         *(int32_t *) pValue = value;
-        ALOGD("%s get tbhdx hpenable %d",__FUNCTION__, value);
+        ALOGD("%s get tbhdx hpenable %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_TBHDX_TEMP_GAIN_I32:
-        if (*pValueSize < sizeof(uint32_t)) {
-            *pValueSize = 0;
-            return -EINVAL;
-        }
-        if (!pContext->gVXLibHandler) {
-            return 0;
-        }
         (*pContext->gVirtualxapi.gettbhdx_tempgain)(&value);
         *(int32_t *) pValue = value;
-        ALOGD("%s get tbhdx tempgain %d",__FUNCTION__, value);
+        ALOGD("%s get tbhdx tempgain %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_TBHDX_PROCESS_DISCARD_I32:
-        if (*pValueSize < sizeof(uint32_t)) {
-            *pValueSize = 0;
-            return -EINVAL;
-        }
-        if (!pContext->gVXLibHandler) {
-            return 0;
-        }
         (*pContext->gVirtualxapi.getthbdx_processdiscard)(&value);
         *(int32_t *) pValue = value;
-        ALOGD("%s get tbhdx process discard %d",__FUNCTION__, value);
+        ALOGD("%s get tbhdx process discard %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_TBHDX_HPORDER_I32:
-        if (*pValueSize < sizeof(uint32_t)) {
-            *pValueSize = 0;
-            return -EINVAL;
-        }
-        if (!pContext->gVXLibHandler) {
-            return 0;
-        }
         (*pContext->gVirtualxapi.gettbhdx_hporder)(&value);
         *(int32_t *) pValue = value;
-        ALOGD("%s get tbhdx hporder %d",__FUNCTION__, value);
+        ALOGD("%s get tbhdx hporder %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_VX_ENABLE_I32:
-        if (*pValueSize < sizeof(uint32_t)) {
-            *pValueSize = 0;
-            return -EINVAL;
-        }
-        if (!pContext->gVXLibHandler) {
-            return 0;
-        }
         (*pContext->gVirtualxapi.getvxlib1_enable)(&value);
         *(int32_t *) pValue = value;
-        ALOGD("%s get vxlib1 enable %d",__FUNCTION__, value);
+        ALOGD("%s get vxlib1 enable %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_VX_INPUT_MODE_I32:
-        if (*pValueSize < sizeof(uint32_t)) {
-            *pValueSize = 0;
-            return -EINVAL;
-        }
-        if (!pContext->gVXLibHandler) {
-            return 0;
-        }
         (*pContext->gVirtualxapi.getvxlib1_inmode)(&value);
         *(int32_t *) pValue = value;
-        ALOGD("%s get vxlib1 inmode %d",__FUNCTION__, value);
+        ALOGD("%s get vxlib1 inmode %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_VX_OUTPUT_MODE_I32:
-        if (*pValueSize < sizeof(uint32_t)) {
-            *pValueSize = 0;
-            return -EINVAL;
-        }
-        if (!pContext->gVXLibHandler) {
-            return 0;
-        }
         (*pContext->gVirtualxapi.getvxlib1_outmode)(&value);
         *(int32_t *) pValue = value;
-        ALOGD("%s get vxlib1 outmode %d",__FUNCTION__, value);
+        ALOGD("%s get vxlib1 outmode %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_VX_HEADROOM_GAIN_I32:
-        if (*pValueSize < sizeof(uint32_t)) {
-            *pValueSize = 0;
-            return -EINVAL;
-        }
-        if (!pContext->gVXLibHandler) {
-            return 0;
-        }
-        (*pContext->gVirtualxapi.getvxlib1_headroomgain)(&value);
+        (*pContext->gVirtualxapi.getvxlib1_heardroomgain)(&value);
         *(int32_t *) pValue = value;
         ALOGD("%s get vxlib1 headroomgain %d",__FUNCTION__, value);
         break;
     case DTS_PARAM_VX_PROC_OUTPUT_GAIN_I32:
-        if (*pValueSize < sizeof(uint32_t)) {
-            *pValueSize = 0;
-            return -EINVAL;
-        }
-        if (!pContext->gVXLibHandler) {
-            return 0;
-        }
         (*pContext->gVirtualxapi.getvxlib1_procoutgain)(&value);
         *(int32_t *) pValue = value;
-        ALOGD("%s get vxlib1 procoutgain %d",__FUNCTION__, value);
+        ALOGD("%s get vxlib1 procoutgain %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_TSX_ENABLE_I32:
-        if (*pValueSize < sizeof(uint32_t)) {
-            *pValueSize = 0;
-            return -EINVAL;
-        }
-        if (!pContext->gVXLibHandler) {
-            return 0;
-        }
         (*pContext->gVirtualxapi.gettsx_enable)(&value);
         *(int32_t *) pValue = value;
-        ALOGD("%s get tsx enable %d",__FUNCTION__, value);
+        ALOGD("%s get tsx enable %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_TSX_PASSIVEMATRIXUPMIX_ENABLE_I32:
-        if (*pValueSize < sizeof(uint32_t)) {
-            *pValueSize = 0;
-            return -EINVAL;
-        }
-        if (!pContext->gVXLibHandler) {
-            return 0;
-        }
         (*pContext->gVirtualxapi.gettsx_pssvmtrxenable)(&value);
         *(int32_t *) pValue = value;
-        ALOGD("%s get tsx pssvmtrxenable %d",__FUNCTION__, value);
+        ALOGD("%s get tsx pssvmtrxenable %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_TSX_HEIGHT_UPMIX_ENABLE_I32:
-        if (*pValueSize < sizeof(uint32_t)) {
-            *pValueSize = 0;
-            return -EINVAL;
-        }
-        if (!pContext->gVXLibHandler) {
-            return 0;
-        }
         (*pContext->gVirtualxapi.gettsx_hghtupmixenable)(&value);
         *(int32_t *) pValue = value;
-        ALOGD("%s get tsx hghtupmixenable %d",__FUNCTION__, value);
+        ALOGD("%s get tsx hghtupmixenable %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_TSX_LPR_GAIN_I32:
-        if (*pValueSize < sizeof(uint32_t)) {
-            *pValueSize = 0;
-            return -EINVAL;
-        }
-        if (!pContext->gVXLibHandler) {
-            return 0;
-        }
         (*pContext->gVirtualxapi.gettsx_lprgain)(&value);
         *(int32_t *) pValue = value;
-        ALOGD("%s get tsx lprgain %d",__FUNCTION__, value);
+        ALOGD("%s get tsx lprgain %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_TSX_CENTER_GAIN_I32:
-        if (*pValueSize < sizeof(uint32_t)) {
-            *pValueSize = 0;
-            return -EINVAL;
-        }
-        if (!pContext->gVXLibHandler) {
-            return 0;
-        }
         (*pContext->gVirtualxapi.gettsx_centergain)(&value);
         *(int32_t *) pValue = value;
-        ALOGD("%s get tsx centergain %d",__FUNCTION__, value);
+        ALOGD("%s get tsx centergain %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_TSX_HORIZ_VIR_EFF_CTRL_I32:
-        if (*pValueSize < sizeof(uint32_t)) {
-            *pValueSize = 0;
-            return -EINVAL;
-        }
-        if (!pContext->gVXLibHandler) {
-            return 0;
-        }
         (*pContext->gVirtualxapi.gettsx_horizontctl)(&value);
         *(int32_t *) pValue = value;
-        ALOGD("%s get tsx horizontctl %d",__FUNCTION__, value);
+        ALOGD("%s get tsx horizontctl %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_TSX_HEIGHTMIX_COEFF_I32:
-        if (*pValueSize < sizeof(uint32_t)) {
-            *pValueSize = 0;
-            return -EINVAL;
-        }
-        if (!pContext->gVXLibHandler) {
-            return 0;
-        }
         (*pContext->gVirtualxapi.gettsx_heightmixcoeff)(&value);
         *(int32_t *) pValue = value;
-        ALOGD("%s get tsx heightmixcoeff %d",__FUNCTION__, value);
+        ALOGD("%s get tsx heightmixcoeff %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_TSX_PROCESS_DISCARD_I32:
-        if (*pValueSize < sizeof(uint32_t)) {
-            *pValueSize = 0;
-            return -EINVAL;
-        }
-        if (!pContext->gVXLibHandler) {
-            return 0;
-        }
         (*pContext->gVirtualxapi.gettsx_discard)(&value);
         *(int32_t *) pValue = value;
-        ALOGD("%s get tsx discard %d",__FUNCTION__, value);
+        ALOGD("%s get tsx discard %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_TSX_HEIGHT_DISCARD_I32:
-        if (*pValueSize < sizeof(uint32_t)) {
-            *pValueSize = 0;
-            return -EINVAL;
-        }
-        if (!pContext->gVXLibHandler) {
-            return 0;
-        }
         (*pContext->gVirtualxapi.gettsx_heightdiscards)(&value);
         *(int32_t *) pValue = value;
-        ALOGD("%s get tsx heightdiscards %d",__FUNCTION__, value);
+        ALOGD("%s get tsx heightdiscards %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_TSX_FRNT_CTRL_I32:
-        if (*pValueSize < sizeof(uint32_t)) {
-            *pValueSize = 0;
-            return -EINVAL;
-        }
-        if (!pContext->gVXLibHandler) {
-            return 0;
-        }
         (*pContext->gVirtualxapi.gettsx_frntctrl)(&value);
         *(int32_t *) pValue = value;
-        ALOGD("%s get tsx frntctrl %d",__FUNCTION__, value);
+        ALOGD("%s get tsx frntctrl %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_TSX_SRND_CTRL_I32:
-        if (*pValueSize < sizeof(uint32_t)) {
-            *pValueSize = 0;
-            return -EINVAL;
-        }
-        if (!pContext->gVXLibHandler) {
-            return 0;
-        }
         (*pContext->gVirtualxapi.gettsx_surroundctrl)(&value);
         *(int32_t *) pValue = value;
-        ALOGD("%s get tsx surroundctrl %d",__FUNCTION__, value);
+        ALOGD("%s get tsx surroundctrl %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_VX_DC_ENABLE_I32:
-        if (*pValueSize < sizeof(uint32_t)) {
-            *pValueSize = 0;
-            return -EINVAL;
-        }
-        if (!pContext->gVXLibHandler) {
-            return 0;
-        }
         (*pContext->gVirtualxapi.gettsx_dcenable)(&value);
         *(int32_t *) pValue = value;
-        ALOGD("%s get tsx dcenable %d",__FUNCTION__, value);
+        ALOGD("%s get tsx dcenable %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_VX_DC_CONTROL_I32:
-        if (*pValueSize < sizeof(uint32_t)) {
-            *pValueSize = 0;
-            return -EINVAL;
-        }
-        if (!pContext->gVXLibHandler) {
-            return 0;
-        }
         (*pContext->gVirtualxapi.gettsx_dccontrol)(&value);
         *(int32_t *) pValue = value;
-        ALOGD("%s get tsx dccontrol %d",__FUNCTION__, value);
+        ALOGD("%s get tsx dccontrol %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_VX_DEF_ENABLE_I32:
-        if (*pValueSize < sizeof(uint32_t)) {
-            *pValueSize = 0;
-            return -EINVAL;
-        }
-        if (!pContext->gVXLibHandler) {
-            return 0;
-        }
         (*pContext->gVirtualxapi.gettsx_defenable)(&value);
         *(int32_t *) pValue = value;
-        ALOGD("%s get tsx defenable %d",__FUNCTION__, value);
+        ALOGD("%s get tsx defenable %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_VX_DEF_CONTROL_I32:
-        if (*pValueSize < sizeof(uint32_t)) {
-            *pValueSize = 0;
-            return -EINVAL;
-        }
-        if (!pContext->gVXLibHandler) {
-            return 0;
-        }
         (*pContext->gVirtualxapi.gettsx_defcontrol)(&value);
         *(int32_t *) pValue = value;
-        ALOGD("%s get tsx defcontrol %d",__FUNCTION__, value);
+        ALOGD("%s get tsx defcontrol %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_LOUDNESS_CONTROL_ENABLE_I32:
-        if (*pValueSize < sizeof(uint32_t)) {
-            *pValueSize = 0;
-            return -EINVAL;
-        }
-        if (!pContext->gVXLibHandler) {
-            return 0;
-        }
         (*pContext->gVirtualxapi.gettruvolume_ctren)(&value);
         *(int32_t *) pValue = value;
-        ALOGD("%s get truvolume ctren %d",__FUNCTION__, value);
+        ALOGD("%s get truvolume ctren %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_LOUDNESS_CONTROL_TARGET_LOUDNESS_I32:
-        if (*pValueSize < sizeof(uint32_t)) {
-            *pValueSize = 0;
-            return -EINVAL;
-        }
-        if (!pContext->gVXLibHandler) {
-            return 0;
-        }
         (*pContext->gVirtualxapi.gettruvolume_ctrtarget)(&value);
         *(int32_t *) pValue = value;
-        ALOGD("%s get truvolume ctrtarget %d",__FUNCTION__, value);
+        ALOGD("%s get truvolume ctrtarget %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_LOUDNESS_CONTROL_PRESET_I32:
-        if (*pValueSize < sizeof(uint32_t)) {
-            *pValueSize = 0;
-            return -EINVAL;
-        }
-        if (!pContext->gVXLibHandler) {
-            return 0;
-        }
         (*pContext->gVirtualxapi.gettruvolume_ctrpreset)(&value);
         *(int32_t *) pValue = value;
-        ALOGD("%s get truvolume ctrpreset %d",__FUNCTION__, value);
+        ALOGD("%s get truvolume ctrpreset %d", __FUNCTION__, value);
+        break;
+    case DTS_PARAM_LOUDNESS_CONTROL_IO_MODE_I32:
+        (*pContext->gVirtualxapi.getlc_inmode)(&value);
+        *(int32_t *) pValue = value;
+        ALOGD("%s get truvolume inmode %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_AEQ_ENABLE_I32:
-        if (*pValueSize < sizeof(uint32_t)) {
-            *pValueSize = 0;
-            return -EINVAL;
-        }
-        if (!pContext->gVXLibHandler) {
-            return 0;
-        }
         (*pContext->gVirtualxapi.geteq_enable)(&value);
         *(int32_t *) pValue = value;
+        ALOGD("%s get eq enable %d", __FUNCTION__, value);
+        break;
+    case DTS_PARAM_AEQ_DISCARD_I32:
+        (*pContext->gVirtualxapi.geteq_discard)(&value);
+        *(int32_t *) pValue = value;
+        ALOGD("%s get eq discard %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_AEQ_INPUT_GAIN_I16:
-        if (*pValueSize < sizeof(uint32_t)) {
-            *pValueSize = 0;
-            return -EINVAL;
-        }
-        if (!pContext->gVXLibHandler) {
-            return 0;
-        }
         (*pContext->gVirtualxapi.geteq_inputG)(&value);
         *(int32_t *) pValue = value;
+        ALOGD("%s get eq input gain %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_AEQ_OUTPUT_GAIN_I16:
-        if (*pValueSize < sizeof(uint32_t)) {
-            *pValueSize = 0;
-            return -EINVAL;
-        }
-        if (!pContext->gVXLibHandler) {
-            return 0;
-        }
         (*pContext->gVirtualxapi.geteq_outputG)(&value);
         *(int32_t *) pValue = value;
+        ALOGD("%s get eq output gain %d", __FUNCTION__, value);
         break;
     case DTS_PARAM_AEQ_BYPASS_GAIN_I16:
-        if (*pValueSize < sizeof(uint32_t)) {
-            *pValueSize = 0;
-            return -EINVAL;
-        }
-        if (!pContext->gVXLibHandler) {
-            return 0;
-        }
         (*pContext->gVirtualxapi.geteq_bypassG)(&value);
         *(int32_t *) pValue = value;
+        ALOGD("%s get eq bypass gain %d", __FUNCTION__, value);
         break;
     default:
-       ALOGE("%s: unknown param %d", __FUNCTION__, param);
-       return -EINVAL;
+        ALOGE("%s: unknown param %d", __FUNCTION__, param);
+        return -EINVAL;
     }
     return 0;
 }
@@ -4037,6 +3702,22 @@ static int Virtualx_release(vxContext *pContext)
     }
     return 0;
 }
+
+#ifdef DEBUG_VX
+static int getprop_bool(const char *path)
+{
+    char buf[PROPERTY_VALUE_MAX];
+    int ret = -1;
+
+    ret = property_get(path, buf, NULL);
+    if (ret > 0) {
+        if (strcasecmp(buf, "true") == 0 || strcmp(buf, "1") == 0) {
+            return 1;
+        }
+    }
+    return 0;
+}
+#endif
 
 //-------------------Effect Control Interface Implementation--------------------------
 
@@ -4052,28 +3733,51 @@ static int Virtualx_process(effect_handle_t self, audio_buffer_t *inBuffer, audi
         inBuffer->frameCount == 0)
         return -EINVAL;
 
-    if (pContext->state != VIRTUALX_STATE_ACTIVE)
-        return -ENODATA;
-
     int16_t  *in   = (int16_t *)inBuffer->raw;
     int16_t  *out  = (int16_t *)outBuffer->raw;
-    int32_t  byte_counter;
 
-    if (pContext->ch_num == 2) {
-        byte_counter = inBuffer->frameCount * sizeof(int16_t) * 2;
-    } else {
-        byte_counter = inBuffer->frameCount * sizeof(int16_t) * 6;
-    }
+    int vx_frameCount = inBuffer->frameCount;
+
+    int32_t  byte_counter = inBuffer->frameCount * sizeof(int16_t) * pContext->ch_num;
+
+    ALOGV("%s: ch_num = %d, inBuffer frameCount = %d, outBuffer->frameCount = %d, left_bytes = %d", __FUNCTION__,
+            pContext->ch_num, inBuffer->frameCount, outBuffer->frameCount, pContext->left_bytes);
+
 
     vxdata  *data = &pContext->gvxdata;
-    int32_t blockSize = DTS_VIRTUALX_FRAME_SIZE;
-    int32_t blockCount = inBuffer->frameCount / blockSize;
+
+#ifdef DEBUG_VX
+    bool VX_prop = getprop_bool("vendor.media.VX.debug");
+    if (VX_prop) {
+        FILE *dump_fp = fopen("/data/vendor/audiohal/audio_vx_input.pcm", "a+");
+        if (dump_fp != NULL) {
+            int16_t *input = (int16_t *)inBuffer->raw;
+            fwrite(input, 1, byte_counter, dump_fp);
+            fclose(dump_fp);
+        }
+    }
+#endif
+
     if (!data->enable || !pContext->gVXLibHandler) {
         for (size_t i = 0; i < inBuffer->frameCount; i++) {
             *out++ = *in++;
             *out++ = *in++;
         }
     } else {
+        if (pContext->left_bytes > 0) {
+            memmove((int8_t *)inBuffer->raw + pContext->left_bytes, inBuffer->raw ,byte_counter);
+            memcpy((int8_t *)inBuffer->raw, pContext->left_pBuffer ,pContext->left_bytes);
+            inBuffer->frameCount += pContext->left_bytes / (sizeof(int16_t) *pContext->ch_num);
+            byte_counter =  inBuffer->frameCount * sizeof(int16_t) * pContext->ch_num;
+        }
+        int32_t blockSize = DTS_VIRTUALX_FRAME_SIZE;
+        int32_t blockCount = inBuffer->frameCount / blockSize;
+        pContext->left_bytes = byte_counter - sizeof(int16_t) * pContext->ch_num *  blockCount * blockSize;
+        if (pContext->left_bytes > 0) {
+            memcpy(pContext->left_pBuffer, (int8_t *)inBuffer->raw + (byte_counter - pContext->left_bytes), pContext->left_bytes);
+        }
+        outBuffer->frameCount = DTS_VIRTUALX_FRAME_SIZE *  blockCount;
+
         for (int i = 0; i < blockCount; i++) {
             for (int sampleCount = 0; sampleCount < DTS_VIRTUALX_FRAME_SIZE; sampleCount++) {
                 if (pContext->ch_num == 2 /*for 2ch process*/) {
@@ -4092,21 +3796,273 @@ static int Virtualx_process(effect_handle_t self, audio_buffer_t *inBuffer, audi
                 }
             }
 
-            (*pContext->gVirtualxapi.Truvolume_process)(pContext->ppMappedInCh,pContext->ppMappedOutCh);
-            (*pContext->gVirtualxapi.VX_process)(pContext->ppMappedOutCh,pContext->ppMappedOutCh);
-            (*pContext->gVirtualxapi.MBHL_process)(pContext->ppMappedOutCh,pContext->ppMappedOutCh);
-
+            (*pContext->gVirtualxapi.Truvolume_process)(pContext->ppMappedInCh, pContext->ppMappedOutCh);
+            (*pContext->gVirtualxapi.VX_process)(pContext->ppMappedOutCh, pContext->ppMappedOutCh);
+            (*pContext->gVirtualxapi.MBHL_process)(pContext->ppMappedOutCh, pContext->ppMappedOutCh);
+#ifdef DEBUG_VX
+            int16_t *output = out;
+#endif
             for (int sampleCount = 0; sampleCount < DTS_VIRTUALX_FRAME_SIZE; sampleCount++) {
                 *out++  = (int16_t)(pContext->ppMappedOutCh[0][sampleCount] >> 16);
                 *out++  = (int16_t)(pContext->ppMappedOutCh[1][sampleCount] >> 16);
             }
+#ifdef DEBUG_VX
+            if (VX_prop) {
+                FILE *dump_fp = fopen("/data/vendor/audiohal/audio_vx_output.pcm", "a+");
+                if (dump_fp != NULL) {
+                    fwrite(output, 2, DTS_VIRTUALX_FRAME_SIZE * 2, dump_fp);
+                    fclose(dump_fp);
+                }
+            }
+#endif
         }
+
+        out = (int16_t *)outBuffer->raw;
+        if (outBuffer->frameCount < vx_frameCount && pContext->left_process_bytes <= 0) {
+             int tmp_byte = vx_frameCount * sizeof(int16_t) * 2 - outBuffer->frameCount * sizeof(int16_t) * 2;
+             memmove((int8_t *)out + tmp_byte, out ,outBuffer->frameCount * sizeof(int16_t) * 2);
+             memset((int8_t *)out, 0 , tmp_byte);
+        }
+
+        if (pContext->left_process_bytes > 0) {
+            memmove((int8_t *)out + pContext->left_process_bytes, out, inBuffer->frameCount * sizeof(int16_t) * 2);
+            memcpy((int8_t *)out, pContext->left_process_pBuffer ,pContext->left_process_bytes);
+            outBuffer->frameCount += pContext->left_process_bytes / (sizeof(int16_t) * 2);
+        }
+
+        pContext->left_process_bytes = outBuffer->frameCount * sizeof(int16_t) * 2 - vx_frameCount * sizeof(int16_t) * 2;
+
+        if (pContext->left_process_bytes > 0) {
+            memcpy(pContext->left_process_pBuffer, (int8_t *)out + (vx_frameCount * sizeof(int16_t) * 2), pContext->left_process_bytes);
+        }
+
+        outBuffer->frameCount = vx_frameCount;
     }
     return 0;
 }
 
-int dump(vxContext *pContext __unused)
+static int dump(vxContext *pContext)
 {
+    if (pContext == NULL || !pContext->gVXLibHandler) {
+        ALOGD("%s: invalid!", __FUNCTION__);
+        return 0;
+    }
+
+    int32_t value;
+
+    ALOGD("%s: dump all parmameters from VX lib!", __FUNCTION__);
+
+    //DTS_PARAM_MBHL_ENABLE_I32:
+    (*pContext->gVirtualxapi.getmbhl_enable)(&value);
+    ALOGD("%s get mbhl enable is %d", __FUNCTION__, value);
+    //DTS_PARAM_MBHL_BYPASS_GAIN_I32:
+    (*pContext->gVirtualxapi.getmbhl_bypassgain)(&value);
+    ALOGD("%s get mbhl bypassgain %f", __FUNCTION__, INT32P(value, 2));
+    //DTS_PARAM_MBHL_REFERENCE_LEVEL_I32:
+    (*pContext->gVirtualxapi.getmbhl_reflevel)(&value);
+    ALOGD("%s get mbhl reflevel %f", __FUNCTION__, INT32P(value, 2));
+    //DTS_PARAM_MBHL_VOLUME_I32:
+    (*pContext->gVirtualxapi.getmbhl_volume)(&value);
+    ALOGD("%s get mbhl volume is %f", __FUNCTION__, INT32P(value, 2));
+    //DTS_PARAM_MBHL_VOLUME_STEP_I32:
+    (*pContext->gVirtualxapi.getmbhl_volumestep)(&value);
+    ALOGD("%s get mbhl volumestep is %d", __FUNCTION__, value);
+    //DTS_PARAM_MBHL_BALANCE_STEP_I32:
+    (*pContext->gVirtualxapi.getmbhl_balancestep)(&value);
+    ALOGD("%s get mbhl balancestep is %d", __FUNCTION__, value);
+    //DTS_PARAM_MBHL_OUTPUT_GAIN_I32:
+    (*pContext->gVirtualxapi.getmbhl_outputgain)(&value);
+    ALOGD("%s get mbhl outputgain is %f", __FUNCTION__, INT32P(value, 2));
+    //DTS_PARAM_MBHL_MODE_I32:
+    (*pContext->gVirtualxapi.getmbhl_mode)(&value);
+    ALOGD("%s get mbhl mode is %d", __FUNCTION__, value);
+    //DTS_PARAM_MBHL_PROCESS_DISCARD_I32:
+    (*pContext->gVirtualxapi.getmbhl_processdiscard)(&value);
+    ALOGD("%s get mbhl process discard is %d", __FUNCTION__, value);
+    //DTS_PARAM_MBHL_CROSS_LOW_I32:
+    (*pContext->gVirtualxapi.getmbhl_lowcross)(&value);
+    ALOGD("%s get mbhl lowcross is %d", __FUNCTION__, value);
+    //DTS_PARAM_MBHL_CROSS_MID_I32:
+    (*pContext->gVirtualxapi.getmbhl_crossmid)(&value);
+    ALOGD("%s get mbhl crossmid is %d", __FUNCTION__, value);
+    //DTS_PARAM_MBHL_COMP_ATTACK_I32:
+    (*pContext->gVirtualxapi.getmbhl_compattrack)(&value);
+    ALOGD("%s get mbhl compattrack is %d", __FUNCTION__, value);
+    //DTS_PARAM_MBHL_COMP_LOW_RELEASE_I32:
+    (*pContext->gVirtualxapi.getmbhl_lowrelease)(&value);
+    ALOGD("%s get mbhl lowrelease is %d", __FUNCTION__, value);
+    //DTS_PARAM_MBHL_COMP_LOW_RATIO_I32:
+    (*pContext->gVirtualxapi.getmbhl_complowratio)(&value);
+    ALOGD("%s get mbhl complowratio is %f", __FUNCTION__, INT32P(value, 6));
+    //DTS_PARAM_MBHL_COMP_LOW_THRESH_I32:
+    (*pContext->gVirtualxapi.getmbhl_complowthresh)(&value);
+    ALOGD("%s get mbhl complowthresh is %f", __FUNCTION__, INT32P(value, 5));
+    //DTS_PARAM_MBHL_COMP_LOW_MAKEUP_I32:
+    (*pContext->gVirtualxapi.getmbhl_lowmakeup)(&value);
+    ALOGD("%s get mbhl lowmakeup is %f", __FUNCTION__, INT32P(value, 5));
+    //DTS_PARAM_MBHL_COMP_MID_RELEASE_I32:
+    (*pContext->gVirtualxapi.getmbhl_compmidrelease)(&value);
+    ALOGD("%s get mbhl compmidrelease is %d", __FUNCTION__, value);
+    //DTS_PARAM_MBHL_COMP_MID_RATIO_I32:
+    (*pContext->gVirtualxapi.getmbhl_midratio)(&value);
+    ALOGD("%s get mbhl midratio is %f", __FUNCTION__, INT32P(value, 6));
+    //DTS_PARAM_MBHL_COMP_MID_THRESH_I32:
+    (*pContext->gVirtualxapi.getmbhl_compmidthresh)(&value);
+    ALOGD("%s get mbhl compmidthresh is %f", __FUNCTION__, INT32P(value, 5));
+    //DTS_PARAM_MBHL_COMP_MID_MAKEUP_I32:
+    (*pContext->gVirtualxapi.getmbhl_compmidmakeup)(&value);
+    ALOGD("%s get mbhl compmidmakeup is %f", __FUNCTION__, INT32P(value, 5));
+    //DTS_PARAM_MBHL_COMP_HIGH_RELEASE_I32:
+    (*pContext->gVirtualxapi.getmbhl_comphighrelease)(&value);
+    ALOGD("%s get mbhl comphighrelease is %d", __FUNCTION__, value);
+    //DTS_PARAM_MBHL_COMP_HIGH_RATIO_I32:
+    (*pContext->gVirtualxapi.getmbhl_comphighratio)(&value);
+    ALOGD("%s get mbhl comphighratio is %f", __FUNCTION__, INT32P(value, 6));
+    //DTS_PARAM_MBHL_COMP_HIGH_THRESH_I32:
+    (*pContext->gVirtualxapi.getmbhl_comphighthresh)(&value);
+    ALOGD("%s get mbhl comphighthresh is %f", __FUNCTION__, INT32P(value, 5));
+    //DTS_PARAM_MBHL_COMP_HIGH_MAKEUP_I32:
+    (*pContext->gVirtualxapi.getmbhl_comphighmakeup)(&value);
+    ALOGD("%s get mbhl comphighmakeup is %f", __FUNCTION__, INT32P(value, 5));
+    //DTS_PARAM_MBHL_BOOST_I32:
+    (*pContext->gVirtualxapi.getmbhl_boost)(&value);
+    ALOGD("%s get mbhl boost is %f", __FUNCTION__, INT32P(value, 11));
+    //DTS_PARAM_MBHL_THRESHOLD_I32:
+    (*pContext->gVirtualxapi.getmbhl_threshold)(&value);
+    ALOGD("%s get mbhl threshold is %f", __FUNCTION__, INT32P(value, 2));
+    //DTS_PARAM_MBHL_SLOW_OFFSET_I32:
+    (*pContext->gVirtualxapi.getmbhl_slowoffset)(&value);
+    ALOGD("%s get mbhl slowoffset %f", __FUNCTION__, INT32P(value, 3));
+    //DTS_PARAM_MBHL_FAST_ATTACK_I32:
+    (*pContext->gVirtualxapi.getmbhl_fastattack)(&value);
+    ALOGD("%s get mbhl fastattackt %f", __FUNCTION__, INT32P(value, 5));
+    //DTS_PARAM_MBHL_FAST_RELEASE_I32:
+    (*pContext->gVirtualxapi.getmbhl_fastrelease)(&value);
+    ALOGD("%s get mbhl fastrelease %d", __FUNCTION__, value);
+    //DTS_PARAM_MBHL_SLOW_ATTACK_I32:
+    (*pContext->gVirtualxapi.getmbhl_slowattrack)(&value);
+    ALOGD("%s get mbhl slowattrack %d", __FUNCTION__, value);
+    //DTS_PARAM_MBHL_SLOW_RELEASE_I32:
+    (*pContext->gVirtualxapi.getmbhl_slowrelease)(&value);
+    ALOGD("%s set mbhl slowrelease %d", __FUNCTION__, value);
+    //DTS_PARAM_MBHL_DELAY_I32:
+    (*pContext->gVirtualxapi.getmbhl_delay)(&value);
+    ALOGD("%s get mbhl delay %d", __FUNCTION__, value);
+    //DTS_PARAM_MBHL_ENVELOPE_FREQUENCY_I32:
+    (*pContext->gVirtualxapi.getmbhl_envelopefre)(&value);
+    ALOGD("%s get mbhl envelopefre %d", __FUNCTION__, value);
+    //DTS_PARAM_TBHDX_ENABLE_I32:
+    (*pContext->gVirtualxapi.gettbhdx_enable)(&value);
+    ALOGD("%s get tbhdx enable %d", __FUNCTION__, value);
+    //DTS_PARAM_TBHDX_MONO_MODE_I32:
+    (*pContext->gVirtualxapi.gettbhdx_monomode)(&value);
+    ALOGD("%s get tbhdx monomode %d", __FUNCTION__, value);
+    //DTS_PARAM_TBHDX_MAXGAIN_I32:
+    (*pContext->gVirtualxapi.gettbhdx_maxgain)(&value);
+    ALOGD("%s get tbhdx maxgain %f", __FUNCTION__, INT32P(value, 2));
+    //DTS_PARAM_TBHDX_SPKSIZE_I32:
+    (*pContext->gVirtualxapi.gettbhdx_spksize)(&value);
+    ALOGD("%s get tbhdx spksize %d", __FUNCTION__, value);
+    //DTS_PARAM_TBHDX_HP_ENABLE_I32:
+    (*pContext->gVirtualxapi.gettbhdx_hpenable)(&value);
+    ALOGD("%s get tbhdx hpenable %d", __FUNCTION__, value);
+    //DTS_PARAM_TBHDX_TEMP_GAIN_I32:
+    (*pContext->gVirtualxapi.gettbhdx_tempgain)(&value);
+    ALOGD("%s get tbhdx tempgain %f", __FUNCTION__, INT32P(value, 2));
+    //DTS_PARAM_TBHDX_PROCESS_DISCARD_I32:
+    (*pContext->gVirtualxapi.getthbdx_processdiscard)(&value);
+    ALOGD("%s get tbhdx process discard %d", __FUNCTION__, value);
+    //DTS_PARAM_TBHDX_HPORDER_I32:
+    (*pContext->gVirtualxapi.gettbhdx_hporder)(&value);
+    ALOGD("%s get tbhdx hporder %d", __FUNCTION__, value);
+    //DTS_PARAM_VX_ENABLE_I32:
+    (*pContext->gVirtualxapi.getvxlib1_enable)(&value);
+    ALOGD("%s get vxlib1 enable %d", __FUNCTION__, value);
+    //DTS_PARAM_VX_INPUT_MODE_I32:
+    (*pContext->gVirtualxapi.getvxlib1_inmode)(&value);
+    ALOGD("%s get vxlib1 inmode %d", __FUNCTION__, value);
+    //DTS_PARAM_VX_OUTPUT_MODE_I32:
+    (*pContext->gVirtualxapi.getvxlib1_outmode)(&value);
+    ALOGD("%s get vxlib1 outmode %d", __FUNCTION__, value);
+    //DTS_PARAM_VX_HEADROOM_GAIN_I32:
+    (*pContext->gVirtualxapi.getvxlib1_heardroomgain)(&value);
+    ALOGD("%s get vxlib1 heardroomgain %f", __FUNCTION__, INT32P(value, 2));
+    //DTS_PARAM_VX_PROC_OUTPUT_GAIN_I32:
+    (*pContext->gVirtualxapi.getvxlib1_procoutgain)(&value);
+    ALOGD("%s get vxlib1 procoutgain %f", __FUNCTION__, INT32P(value, 4));
+    //DTS_PARAM_TSX_ENABLE_I32:
+    (*pContext->gVirtualxapi.gettsx_enable)(&value);
+    ALOGD("%s get tsx enable %d", __FUNCTION__, value);
+    //DTS_PARAM_TSX_PASSIVEMATRIXUPMIX_ENABLE_I32:
+    (*pContext->gVirtualxapi.gettsx_pssvmtrxenable)(&value);
+    ALOGD("%s get tsx pssvmtrxenable %d", __FUNCTION__, value);
+    //DTS_PARAM_TSX_HEIGHT_UPMIX_ENABLE_I32:
+    (*pContext->gVirtualxapi.gettsx_hghtupmixenable)(&value);
+    ALOGD("%s get tsx hghtupmixenable %d", __FUNCTION__, value);
+    //DTS_PARAM_TSX_LPR_GAIN_I32:
+    (*pContext->gVirtualxapi.gettsx_lprgain)(&value);
+    ALOGD("%s get tsx lprgain %f", __FUNCTION__, INT32P(value, 3));
+    //DTS_PARAM_TSX_CENTER_GAIN_I32:
+    (*pContext->gVirtualxapi.gettsx_centergain)(&value);
+    ALOGD("%s get tsx centergain %f", __FUNCTION__, INT32P(value, 3));
+    //DTS_PARAM_TSX_HORIZ_VIR_EFF_CTRL_I32:
+    (*pContext->gVirtualxapi.gettsx_horizontctl)(&value);
+    ALOGD("%s get tsx horizontctl %d", __FUNCTION__, value);
+    //DTS_PARAM_TSX_HEIGHTMIX_COEFF_I32:
+    (*pContext->gVirtualxapi.gettsx_heightmixcoeff)(&value);
+    ALOGD("%s get tsx heightmixcoeff %f", __FUNCTION__, INT32P(value, 3));
+    //DTS_PARAM_TSX_PROCESS_DISCARD_I32:
+    (*pContext->gVirtualxapi.gettsx_discard)(&value);
+    ALOGD("%s get tsx discard %d", __FUNCTION__, value);
+    //DTS_PARAM_TSX_HEIGHT_DISCARD_I32:
+    (*pContext->gVirtualxapi.gettsx_heightdiscards)(&value);
+    ALOGD("%s get tsx heightdiscards %d", __FUNCTION__, value);
+    //DTS_PARAM_TSX_FRNT_CTRL_I32:
+    (*pContext->gVirtualxapi.gettsx_frntctrl)(&value);
+    ALOGD("%s get tsx frntctrl %f", __FUNCTION__, INT32P(value, 3));
+    //DTS_PARAM_TSX_SRND_CTRL_I32:
+    (*pContext->gVirtualxapi.gettsx_surroundctrl)(&value);
+    ALOGD("%s get tsx surroundctrl %f", __FUNCTION__, INT32P(value, 3));
+    //DTS_PARAM_VX_DC_ENABLE_I32:
+    (*pContext->gVirtualxapi.gettsx_dcenable)(&value);
+    ALOGD("%s get tsx dcenable %d", __FUNCTION__, value);
+    //DTS_PARAM_VX_DC_CONTROL_I32:
+    (*pContext->gVirtualxapi.gettsx_dccontrol)(&value);
+    ALOGD("%s get tsx dccontrol %f", __FUNCTION__, INT32P(value, 2));
+    //DTS_PARAM_VX_DEF_ENABLE_I32:
+    (*pContext->gVirtualxapi.gettsx_defenable)(&value);
+    ALOGD("%s get tsx defenable %d", __FUNCTION__, value);
+    //DTS_PARAM_VX_DEF_CONTROL_I32:
+    (*pContext->gVirtualxapi.gettsx_defcontrol)(&value);
+    ALOGD("%s get tsx defcontrol %f", __FUNCTION__, INT32P(value, 2));
+    //DTS_PARAM_LOUDNESS_CONTROL_ENABLE_I32:
+    (*pContext->gVirtualxapi.gettruvolume_ctren)(&value);
+    ALOGD("%s get truvolume ctren %d", __FUNCTION__, value);
+    //DTS_PARAM_LOUDNESS_CONTROL_TARGET_LOUDNESS_I32:
+    (*pContext->gVirtualxapi.gettruvolume_ctrtarget)(&value);
+    ALOGD("%s get truvolume ctrtarget %d", __FUNCTION__, value);
+    //DTS_PARAM_LOUDNESS_CONTROL_PRESET_I32:
+    (*pContext->gVirtualxapi.gettruvolume_ctrpreset)(&value);
+    ALOGD("%s get truvolume ctrpreset %d", __FUNCTION__, value);
+    //DTS_PARAM_LOUDNESS_CONTROL_IO_MODE_I32:
+    (*pContext->gVirtualxapi.getlc_inmode)(&value);
+    ALOGD("%s get truvolume inmode %d", __FUNCTION__, value);
+    //DTS_PARAM_AEQ_ENABLE_I32:
+    (*pContext->gVirtualxapi.geteq_enable)(&value);
+    ALOGD("%s get eq enable %d", __FUNCTION__, value);
+    //DTS_PARAM_AEQ_DISCARD_I32:
+    (*pContext->gVirtualxapi.geteq_discard)(&value);
+    ALOGD("%s get eq discard %d", __FUNCTION__, value);
+    //DTS_PARAM_AEQ_INPUT_GAIN_I16:
+    (*pContext->gVirtualxapi.geteq_inputG)(&value);
+    ALOGD("%s get eq inputG %f", __FUNCTION__, INT16P(value, 1));
+    //DTS_PARAM_AEQ_OUTPUT_GAIN_I16:
+    (*pContext->gVirtualxapi.geteq_outputG)(&value);
+    ALOGD("%s get eq outputG %f", __FUNCTION__, INT16P(value, 1));
+    //DTS_PARAM_AEQ_BYPASS_GAIN_I16:
+    (*pContext->gVirtualxapi.geteq_bypassG)(&value);
+    ALOGD("%s get eq bypassG %f", __FUNCTION__, INT16P(value, 1));
+
     return 0;
 }
 
@@ -4241,11 +4197,13 @@ int VirtualxLib_Create(const effect_uuid_t *uuid, int32_t sessionId __unused, in
         return -EINVAL;
     }
     memset(pContext, 0, sizeof(vxContext));
+    memcpy((void *) & pContext->gvxdata.DC_usr_cfg[0], (void *) &default_DC_cfg_off, sizeof(pContext->gvxdata.DC_usr_cfg[0]));
+    memcpy((void *) & pContext->gvxdata.TS_usr_cfg[0], (void *) &default_TS_cfg_off, sizeof(pContext->gvxdata.TS_usr_cfg[0]));
+    memcpy((void *) & pContext->gvxdata.vxcfg,(void *) & default_Virtualxcfg,sizeof(pContext->gvxdata.vxcfg));
 
     if (Virtualx_load_ini_file(pContext) < 0) {
         ALOGE("%s: Load INI File failed, use default param", __FUNCTION__);
         pContext->gvxdata.enable = 1;
-        pContext->gvxdata.latency = 2648;
         memcpy((void *) & pContext->gvxdata.vxcfg,(void *) & default_Virtualxcfg,sizeof(pContext->gvxdata.vxcfg));
 
         memcpy((void *) & pContext->gvxdata.DC_usr_cfg[0], (void *) &default_DC_cfg_off, sizeof(pContext->gvxdata.DC_usr_cfg[0]));
@@ -4317,3 +4275,4 @@ audio_effect_library_t AUDIO_EFFECT_LIBRARY_INFO_SYM = {
 };
 
 };//extern c
+

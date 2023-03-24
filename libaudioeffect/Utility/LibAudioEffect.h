@@ -10,13 +10,13 @@
 #ifndef ANDROID_LIBAUDIOEFFECT_H_
 #define ANDROID_LIBAUDIOEFFECT_H_
 
-#if ANDROID_PLATFORM_SDK_VERSION < 29
-#define MODEL_SUM_DEFAULT_PATH "/odm/etc/tvconfig/model/model_sum.ini"
-#define AUDIO_EFFECT_DEFAULT_PATH "/odm/etc/tvconfig/audio/AMLOGIC_AUDIO_EFFECT_DEFAULT.ini"
+//#if ANDROID_PLATFORM_SDK_VERSION < 29
+//#define MODEL_SUM_DEFAULT_PATH "/odm/etc/tvconfig/model/model_sum.ini"
+//#define AUDIO_EFFECT_DEFAULT_PATH "/odm/etc/tvconfig/audio/AMLOGIC_AUDIO_EFFECT_DEFAULT.ini"
 
-#else
+//#else
 #define MODEL_SUM_DEFAULT_PATH "/mnt/vendor/odm_ext/etc/tvconfig/model/model_sum.ini"
 #define AUDIO_EFFECT_DEFAULT_PATH "/mnt/vendor/odm_ext/etc/tvconfig/audio/AUDIO_EFFECT.ini"
-#endif
+//#endif
 
 #endif
