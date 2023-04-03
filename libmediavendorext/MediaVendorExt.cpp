@@ -53,6 +53,7 @@ const char *MEDIA_MIMETYPE_VIDEO_WMV3 = "video/wmv3";
 const char *MEDIA_MIMETYPE_VIDEO_MSWMV3 = "video/x-ms-wmv";
 const char *MEDIA_MIMETYPE_VIDEO_AVS = "video/avs";
 const char *MEDIA_MIMETYPE_VIDEO_AVS2 = "video/avs2";
+const char *MEDIA_MIMETYPE_VIDEO_AVS3 = "video/avs3";
 const char *MEDIA_MIMETYPE_AUDIO_DTS = "audio/vnd.dts";
 const char *MEDIA_MIMETYPE_AUDIO_DTSHD = "audio/vnd.dts.hd";
 const char *MEDIA_MIMETYPE_AUDIO_DTS_EXPRESS  = "audio/vnd.dts.hd;profile=lbr";
@@ -136,6 +137,8 @@ const char*  AGetComponentRole(bool isEncoder, const char *mime) {
          "video_decoder.avs", "video_encoder.avs"},
          { MEDIA_MIMETYPE_VIDEO_AVS2,
          "video_decoder.avs2", "video_encoder.avs2"},
+         { MEDIA_MIMETYPE_VIDEO_AVS3,
+         "video_decoder.avs3", "video_encoder.avs3"},
     };
 
     static const size_t kNumMimeToRole =
@@ -185,6 +188,7 @@ static const struct VideoCodingMapEntry {
     { MEDIA_MIMETYPE_VIDEO_WMV1, static_cast<OMX_VIDEO_CODINGTYPE>(OMX_VIDEO_CodingWMV) },
     { MEDIA_MIMETYPE_VIDEO_AVS, static_cast<OMX_VIDEO_CODINGTYPE>(OMX_VIDEO_CodingAVS) },
     { MEDIA_MIMETYPE_VIDEO_AVS2, static_cast<OMX_VIDEO_CODINGTYPE>(OMX_VIDEO_CodingAVS2) },
+    { MEDIA_MIMETYPE_VIDEO_AVS3, static_cast<OMX_VIDEO_CODINGTYPE>(OMX_VIDEO_CodingAVS3) },
 };
 
 status_t MediaVendorExt::getVideoCodingTypeFromMimeEx(
