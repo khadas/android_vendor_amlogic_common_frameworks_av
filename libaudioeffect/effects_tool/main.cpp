@@ -26,12 +26,14 @@
 #include <fcntl.h>
 #include <stdlib.h>
 #include <string.h>
-//#include <syslog.h>
 #include <utils/Log.h>
 #include <errno.h>
 #include <media/AudioEffect.h>
 #include <media/AudioSystem.h>
 #include <media/AudioParameter.h>
+#ifdef USE_IDENTITY_CREATE_AUDIOEFFECT
+#include <android/content/AttributionSourceState.h>
+#endif
 
 #include "Virtualx.h"
 
@@ -42,9 +44,6 @@
 #define LSR (1)
 
 using namespace android;
-#ifdef USE_IDENTITY_CREATE_AUDIOEFFECT
-using ::android::media::permission::Identity;
-#endif
 //-----------Balance parameters-------------------------------
 //Warning:balance is used for 51 bands
 
@@ -196,9 +195,11 @@ Virtualx_param_t gVirtualxParam[] = {
     {{0, 4, 32}, AUDIO_DTS_PARAM_TYPE_CC3D,{1}},
     {{0, 4, 40},AUDIO_DTS_PARAM_TYPE_TRU_BASS,{1}},
     {{0, 4, 32},AUDIO_DTS_PARAM_TYPE_TRU_DIALOG,{1}},
-    {{0, 4, 24},AUDIO_DTS_PARAM_TYPE_DEFINATION,{1}},
+    {{0, 4, 24},AUDIO_DTS_PARAM_TYPE_DEFINITION,{1}},
     {{0, 4, 12},AUDIO_DTS_PARAM_TYPE_TRU_VOLUME,{1}},
+    {{0, 4, 4}, AUDIO_DTS_ALL_PARAM_DUMP, {1}},
 };
+
 const char *VXStatusstr[] = {"Disable", "Enable"};
 
 //-------------TrebleBass parameters--------------------------
@@ -293,22 +294,12 @@ effect_uuid_t gEffectStr[] = {
     {0x61821587, 0xce3c, 0x4aac, 0x9122, {0x86, 0xd8, 0x74, 0xea, 0x1f, 0xb1}}, // 4:Virtualx
 };
 
-#if 0
-static inline float DbToAmpl(float decibels)
-{
-    if (decibels <= -758) {
-        return 0.0f;
-    }
-    return exp( decibels * 0.115129f); // exp( dB * ln(10) / 20 )
-}
-#endif
-
 static int Balance_effect_func(AudioEffect* gAudioEffect, int gParamIndex, int gParamValue)
 {
     balance_gain blrg;
     String8 keyValuePairs = String8("");
     String8 mString = String8("");
-    char value[64] = {0};
+    char value_string[64] = {0};
     AudioParameter param = AudioParameter();
     audio_io_handle_t handle = AUDIO_IO_HANDLE_NONE;
     int32_t value = 0;
@@ -354,8 +345,8 @@ static int Balance_effect_func(AudioEffect* gAudioEffect, int gParamIndex, int g
            //right process
            blrg.left_gain = 1;
            blrg.right_gain = index1[value];
-           snprintf(value, 40, "%f %f", blrg.right_gain,blrg.left_gain);
-           param.add(String8("USB_GAIN_RIGHT"), String8(value));
+           snprintf(value_string, 40, "%f %f", blrg.right_gain,blrg.left_gain);
+           param.add(String8("USB_GAIN_RIGHT"), String8(value_string));
            keyValuePairs = param.toString();
            if (AudioSystem::setParameters(handle, keyValuePairs) != NO_ERROR) {
              LOG("setusbgain: Set gain failed\n");
@@ -366,8 +357,8 @@ static int Balance_effect_func(AudioEffect* gAudioEffect, int gParamIndex, int g
           //left process
            blrg.right_gain = 1;
            blrg.left_gain = index1[value];
-           snprintf(value, 40, "%f %f", blrg.left_gain,blrg.right_gain);
-           param.add(String8("USB_GAIN_LEFT"), String8(value));
+           snprintf(value_string, 40, "%f %f", blrg.left_gain,blrg.right_gain);
+           param.add(String8("USB_GAIN_LEFT"), String8(value_string));
            keyValuePairs = param.toString();
            if (AudioSystem::setParameters(handle, keyValuePairs) != NO_ERROR) {
              LOG("setusbgain: Set gain failed\n");
@@ -388,8 +379,8 @@ static int Balance_effect_func(AudioEffect* gAudioEffect, int gParamIndex, int g
            blrg.left_gain = 1;
            blrg.right_gain = index1[value];
            LOG("blrg.left_gain is %f right gain is %f",blrg.left_gain,blrg.right_gain);
-           snprintf(value, 40, "%f %f", blrg.right_gain,blrg.left_gain);
-           param.add(String8("BT_GAIN_RIGHT"), String8(value));
+           snprintf(value_string, 40, "%f %f", blrg.right_gain,blrg.left_gain);
+           param.add(String8("BT_GAIN_RIGHT"), String8(value_string));
            keyValuePairs = param.toString();
            if (AudioSystem::setParameters(handle, keyValuePairs) != NO_ERROR) {
              LOG("setbtgain: Set gain failed\n");
@@ -401,8 +392,8 @@ static int Balance_effect_func(AudioEffect* gAudioEffect, int gParamIndex, int g
            blrg.right_gain = 1;
            blrg.left_gain = index1[value];
            LOG("blrg.left_gain is %f right gain is %f",blrg.left_gain,blrg.right_gain);
-           snprintf(value, 40, "%f %f", blrg.left_gain,blrg.right_gain);
-           param.add(String8("BT_GAIN_LEFT"), String8(value));
+           snprintf(value_string, 40, "%f %f", blrg.left_gain,blrg.right_gain);
+           param.add(String8("BT_GAIN_LEFT"), String8(value_string));
            keyValuePairs = param.toString();
            if (AudioSystem::setParameters(handle, keyValuePairs) != NO_ERROR) {
              LOG("setbtgain: Set gain failed\n");
@@ -1254,7 +1245,7 @@ static int Virtualx_effect_func(AudioEffect* gAudioEffect, int gParamIndex, int 
             rc = gAudioEffect->setParameter(&gVirtualxParam[gParamIndex].param);
             LOG("rc is %d\n",rc);
             return 0;
-        case AUDIO_DTS_PARAM_TYPE_DEFINATION:
+        case AUDIO_DTS_PARAM_TYPE_DEFINITION:
             for (int i = 0; i < 6; i++) {
                 gVirtualxParam[gParamIndex].params[i] = gParaRange[i];
                 LOG("gVirtualxParam[gParamIndex].params[%d] is %f, 16bit normalized data ----> 0x%08X\n",
@@ -1279,7 +1270,7 @@ static int Virtualx_effect_func(AudioEffect* gAudioEffect, int gParamIndex, int 
             }
             gVirtualxParam[gParamIndex].v = gParamValue;
             gAudioEffect->setParameter(&gVirtualxParam[gParamIndex].param);
-            LOG("aeq enable is %d",gVirtualxParam[gParamIndex].v);
+            LOG("aeq enable is %d\n",gVirtualxParam[gParamIndex].v);
             return 0;
         case DTS_PARAM_AEQ_DISCARD_I32:
              if (gParamValue < 0 || gParamValue > 1) {
@@ -1288,7 +1279,7 @@ static int Virtualx_effect_func(AudioEffect* gAudioEffect, int gParamIndex, int 
             }
             gVirtualxParam[gParamIndex].v = gParamValue;
             gAudioEffect->setParameter(&gVirtualxParam[gParamIndex].param);
-            LOG("aeq discard is %d",gVirtualxParam[gParamIndex].v);
+            LOG("aeq discard is %d\n",gVirtualxParam[gParamIndex].v);
             return 0;
         case DTS_PARAM_AEQ_INPUT_GAIN_I16:
             if (gParamScale < 0 || gParamScale > 1.0) {
@@ -1327,7 +1318,7 @@ static int Virtualx_effect_func(AudioEffect* gAudioEffect, int gParamIndex, int 
             }
             gVirtualxParam[gParamIndex].v = gParamValue;
             gAudioEffect->setParameter(&gVirtualxParam[gParamIndex].param);
-            LOG("aeq lr link flag is %d",gVirtualxParam[gParamIndex].v);
+            LOG("aeq lr link flag is %d\n",gVirtualxParam[gParamIndex].v);
             return 0;
         case DTS_PARAM_AEQ_BAND_Fre:
             for (int i = 0; i < 5; i++) {
@@ -1368,7 +1359,12 @@ static int Virtualx_effect_func(AudioEffect* gAudioEffect, int gParamIndex, int 
         case DTS_PARAM_CHANNEL_NUM:
             gVirtualxParam[gParamIndex].v = gParamValue;
             gAudioEffect->setParameter(&gVirtualxParam[gParamIndex].param);
-            LOG("set dts channel num is %d",gVirtualxParam[gParamIndex].v);
+            LOG("set dts channel num is %d\n",gVirtualxParam[gParamIndex].v);
+            return 0;
+        case AUDIO_DTS_ALL_PARAM_DUMP:
+            gVirtualxParam[gParamIndex].v = gParamValue;
+            gAudioEffect->setParameter(&gVirtualxParam[gParamIndex].param);
+            LOG("get all VX parameters %d\n",gVirtualxParam[gParamIndex].v);
             return 0;
     default:
         LOG("Virtualx: ParamIndex = %d invalid\n", gParamIndex);
@@ -1482,9 +1478,8 @@ static int create_audio_effect(AudioEffect **gAudioEffect, String16 name16, int 
     if (*gAudioEffect != NULL)
         return 0;
 #ifdef USE_IDENTITY_CREATE_AUDIOEFFECT
-    Identity identity = Identity();
-    identity.packageName = std::string(String8(name16).string());
-    pAudioEffect = new AudioEffect(identity);
+    AttributionSourceState attributionSource = AttributionSourceState();
+    pAudioEffect = new AudioEffect(attributionSource);
 #else
     pAudioEffect = new AudioEffect(name16);
 #endif
@@ -1773,8 +1768,11 @@ void PrintHelp(int gEffectIndex, char *name)
         LOG("ParamValue: 0.25 ~ 16\n");
         LOG("ParamIndex: %d -> AEQ  band type\n", (int)DTS_PARAM_AEQ_BAND_type);
         LOG("ParamValue: 0:Traditional | 1:LowShelf | 2:High Shelf | 9:Null ]\n");
-        LOG("ParamIndex: %d -> DTS source channel num \n", (int)DTS_PARAM_CHANNEL_NUM);
-        LOG("ParamValue: 2 | 6");
+        LOG("ParamIndex: %d -> DTS source channel num\n", (int)DTS_PARAM_CHANNEL_NUM);
+        LOG("ParamValue: 2 | 6 \n");
+        LOG("------------Debug interface------------\n");
+        LOG("ParamIndex: %d -> Get all parameters from VX lib\n", (int)AUDIO_DTS_ALL_PARAM_DUMP);
+        LOG("ParamValue: 0 \n");
         LOG("****************************************************************************\n\n");
     }
 }
@@ -1787,7 +1785,6 @@ int main(int argc,char **argv)
     int gParamIndex = 0;
     int gParamValue = 0;
     float gParamScale = 0.0f;
-    signed char gmode[3] = {0};
     signed char gParamBand[5] = {0};
     signed char gParamBands[9] = {0};
     float grange[VX_MAX_PARAM_SIZE] = {0};
@@ -1886,7 +1883,7 @@ int main(int argc,char **argv)
                 sscanf(argv[i + 3], "%f", &grange[i]);
                 LOG("EffectIndex:%d, ParamIndex:%d, grange:%f\n", gEffectIndex, gParamIndex, grange[i]);
             }
-        } else if (gParamIndex == AUDIO_DTS_PARAM_TYPE_DEFINATION) {
+        } else if (gParamIndex == AUDIO_DTS_PARAM_TYPE_DEFINITION) {
             for (int i = 0; i < 6; i++) {
                 sscanf(argv[i + 3], "%f", &grange[i]);
                 LOG("EffectIndex:%d, ParamIndex:%d, grange:%f\n", gEffectIndex, gParamIndex, grange[i]);
@@ -1973,7 +1970,6 @@ int main(int argc,char **argv)
         }
 
 Retry_input:
-        LOG("Please enter param: <27> to Exit\n");
         LOG("Please enter param: <EffectIndex> <ParamIndex> <ParamValue/ParamScale>\n");
 
         /*sleep 500ms to wait new input*/
@@ -1981,11 +1977,6 @@ Retry_input:
 
         if (GetIntData(&gEffectIndex) < 0)
             goto Retry_input;
-
-        if (gEffectIndex == 27) {
-            LOG("Exit...\n");
-            break;
-        }
 
         if (GetIntData(&gParamIndex) < 0)
             goto Retry_input;
