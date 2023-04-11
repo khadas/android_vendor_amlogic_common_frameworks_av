@@ -68,7 +68,7 @@ const char *MEDIA_MIMETYPE_AUDIO_WMAPRO = "audio/wmapro";
 const char *MEDIA_MIMETYPE_AUDIO_TRUEHD = "audio/truehd";
 const char *MEDIA_MIMETYPE_AUDIO_EC3 = "audio/eac3";
 const char *MEDIA_MIMETYPE_AUDIO_FFMPEG = "audio/ffmpeg";
-
+const char *MEDIA_MIMETYPE_AUDIO_AV3A = "audio/av3a";
 const char*  AGetComponentRole(bool isEncoder, const char *mime) {
     ALOGI("AmAVUtils::getComponentRole isEncoder :%d mime:%s \n",isEncoder,mime);
     const char *role = GetComponentRole(isEncoder, mime);
@@ -139,6 +139,8 @@ const char*  AGetComponentRole(bool isEncoder, const char *mime) {
          "video_decoder.avs2", "video_encoder.avs2"},
          { MEDIA_MIMETYPE_VIDEO_AVS3,
          "video_decoder.avs3", "video_encoder.avs3"},
+         { MEDIA_MIMETYPE_AUDIO_AV3A,
+         "audio_decoder.av3a", "audio_encoder.av3a"},
     };
 
     static const size_t kNumMimeToRole =
