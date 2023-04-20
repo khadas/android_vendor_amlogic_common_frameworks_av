@@ -858,6 +858,63 @@ int HPEQLib_Create(const effect_uuid_t *uuid, int32_t sessionId __unused, int32_
     return 0;
 }
 
+int HPEQLib_Create_3_1(const effect_uuid_t *uuid, int32_t sessionId __unused, int32_t ioId __unused, int32_t deviceId __unused, effect_handle_t *pHandle)
+{
+    if (pHandle == NULL || uuid == NULL) {
+        return -EINVAL;
+    }
+
+    if (memcmp(uuid, &HPEQDescriptor.uuid, sizeof(effect_uuid_t)) != 0) {
+        return -EINVAL;
+    }
+
+    HPEQContext *pContext = new HPEQContext;
+    if (!pContext) {
+        ALOGE("%s: alloc HPEQContext failed", __FUNCTION__);
+        return -EINVAL;
+    }
+    memset(pContext, 0, sizeof(HPEQContext));
+
+    if (HPEQ_load_ini_file(pContext) < 0) {
+        ALOGE("%s: Load INI File failed, use default param", __FUNCTION__);
+        pContext->gHPEQdata.enable = 1;
+        pContext->gHPEQdata.mode_num = 6;
+        pContext->gHPEQdata.band_num = HPEQ_5_BAND;
+
+        if (pContext->gHPEQdata.usr_cfg == NULL) {
+            pContext->gHPEQdata.usr_cfg = (int *)calloc(pContext->gHPEQdata.band_num * pContext->gHPEQdata.mode_num, sizeof(int));
+            if (!pContext->gHPEQdata.usr_cfg) {
+                ALOGE("%s: default alloc failed", __FUNCTION__);
+                return -EINVAL;
+            }
+        }
+        if (pContext->gHPEQdata.band_num == HPEQ_5_BAND) {
+            memcpy((void *) pContext->gHPEQdata.usr_cfg, (void *) &default_usr_cfg_5_band,
+                pContext->gHPEQdata.band_num * pContext->gHPEQdata.mode_num * sizeof(int));
+        }
+
+        /*for (int i = 0; i < pContext->gHPEQdata.band_num * 6; i++) {
+            ALOGD("%s: default i: %d , usr cfg: %d  ", __FUNCTION__, i, pContext->gHPEQdata.usr_cfg[i]);
+        }*/
+
+    }
+
+    pContext->itfe = &HPEQInterface;
+    pContext->state = HPEQ_STATE_UNINITIALIZED;
+
+    *pHandle = (effect_handle_t)pContext;
+
+    pContext->state = HPEQ_STATE_INITIALIZED;
+
+    pContext->bUseFade = 1;
+    AudioFadeInit((AudioFade_t *) & (pContext->gAudFade), fadeLinear, 10, 0);
+    AudioFadeSetState((AudioFade_t *) & (pContext->gAudFade), AUD_FADE_IDLE);
+
+    ALOGD("%s: %p", __FUNCTION__, pContext);
+
+    return 0;
+}
+
 int HPEQLib_Release(effect_handle_t handle)
 {
     HPEQContext * pContext = (HPEQContext *)handle;
@@ -898,10 +955,11 @@ const struct effect_interface_s HPEQInterface = {
 
 audio_effect_library_t AUDIO_EFFECT_LIBRARY_INFO_SYM = {
     .tag = AUDIO_EFFECT_LIBRARY_TAG,
-    .version = EFFECT_LIBRARY_API_VERSION,
+    .version = EFFECT_LIBRARY_API_VERSION_3_1,
     .name = "Hpeq",
     .implementor = "Amlogic",
     .create_effect = HPEQLib_Create,
+    .create_effect_3_1 = HPEQLib_Create_3_1,
     .release_effect = HPEQLib_Release,
     .get_descriptor = HPEQLib_GetDescriptor,
 };

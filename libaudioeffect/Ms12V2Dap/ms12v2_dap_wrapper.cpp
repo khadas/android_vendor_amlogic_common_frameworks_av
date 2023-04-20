@@ -1246,6 +1246,51 @@ int DAPV2Lib_Create(const effect_uuid_t *uuid, int32_t sessionId __unused, int32
     return 0;
 }
 
+int DAPV2Lib_Create_3_1(const effect_uuid_t *uuid, int32_t sessionId __unused, int32_t ioId __unused, int32_t deviceId __unused, effect_handle_t *pHandle)
+{
+    if (pHandle == NULL || uuid == NULL) {
+        return -EINVAL;
+    }
+
+    if (memcmp(uuid, &DAPV2Descriptor.uuid, sizeof(effect_uuid_t)) != 0) {
+        return -EINVAL;
+    }
+
+    DAPV2Context *pContext = new DAPV2Context;
+    if (!pContext) {
+        ALOGE("%s: alloc DAPContext failed", __FUNCTION__);
+        return -EINVAL;
+    }
+    memset(pContext, 0, sizeof(DAPV2Context));
+    memcpy((void *) & pContext->gMs12data.dolby_base_profile[0], (void *) &default_dolby_base_movie, sizeof(pContext->gMs12data.dolby_base_profile[0]));
+
+    if (DAPV2_load_ini_file(pContext) < 0) {
+        ALOGE("%s: Load INI File failed, use default param", __FUNCTION__);
+        pContext->gMs12data.dap_enabled = 1;
+        pContext->gMs12data.bypass_gain = 1.0;
+        memcpy((void *) & pContext->gMs12data.dolby_base_profile[1], (void *) &default_dolby_base_music, sizeof(pContext->gMs12data.dolby_base_profile[1]));
+        memcpy((void *) & pContext->gMs12data.dolby_base_profile[2], (void *) &default_dolby_base_game, sizeof(pContext->gMs12data.dolby_base_profile[2]));
+        memcpy((void *) & pContext->gMs12data.dolby_base_profile[3], (void *) &default_dolby_base_night, sizeof(pContext->gMs12data.dolby_base_profile[3]));
+        memcpy((void *) & pContext->gMs12data.dolby_base_profile[4], (void *) &default_dolby_base_voice, sizeof(pContext->gMs12data.dolby_base_profile[4]));
+        memcpy((void *) & pContext->gMs12data.dolby_base_profile[5], (void *) &default_dolby_base_user, sizeof(pContext->gMs12data.dolby_base_profile[5]));
+        memcpy((void *) & pContext->gMs12data.dolby_base_profile[6], (void *) &default_dolby_base_off, sizeof(pContext->gMs12data.dolby_base_profile[6]));
+    }
+
+    pContext->itfe = &DAPV2Interface;
+    pContext->state = DAPV2_STATE_UNINITIALIZED;
+
+    *pHandle = (effect_handle_t)pContext;
+
+    pContext->state = DAPV2_STATE_INITIALIZED;
+    ALOGD("%s: %p", __FUNCTION__, pContext);
+
+    char tempbuf[BUFFER_MAX_LENGTH] = {0};
+    sprintf(tempbuf, "dap_ui_status=%d", ENABLE_DAPV2);
+    setParameters(String8(tempbuf));
+
+    return 0;
+}
+
 int DAPV2Lib_Release(effect_handle_t handle)
 {
     DAPV2Context * pContext = (DAPV2Context *)handle;
@@ -1288,10 +1333,11 @@ const struct effect_interface_s DAPV2Interface = {
 
 audio_effect_library_t AUDIO_EFFECT_LIBRARY_INFO_SYM = {
     .tag = AUDIO_EFFECT_LIBRARY_TAG,
-    .version = EFFECT_LIBRARY_API_VERSION,
+    .version = EFFECT_LIBRARY_API_VERSION_3_1,
     .name = "MS12V2 DAP",
     .implementor = "Dobly Labs",
     .create_effect = DAPV2Lib_Create,
+    .create_effect_3_1 = DAPV2Lib_Create_3_1,
     .release_effect = DAPV2Lib_Release,
     .get_descriptor = DAPV2Lib_GetDescriptor,
 };

@@ -4230,6 +4230,53 @@ int VirtualxLib_Create(const effect_uuid_t *uuid, int32_t sessionId __unused, in
     return 0;
 }
 
+int VirtualxLib_Create_3_1(const effect_uuid_t *uuid, int32_t sessionId __unused, int32_t ioId __unused, int32_t deviceId __unused, effect_handle_t *pHandle)
+{
+    if (pHandle == NULL || uuid == NULL)
+        return -EINVAL;
+
+    if (memcmp(uuid, &VirtualxDescriptor.uuid, sizeof(effect_uuid_t)) != 0)
+        return -EINVAL;
+
+    vxContext *pContext = new vxContext;
+    if (!pContext) {
+        ALOGE("%s: alloc vxContext failed", __FUNCTION__);
+        return -EINVAL;
+    }
+    memset(pContext, 0, sizeof(vxContext));
+    memcpy((void *) & pContext->gvxdata.DC_usr_cfg[0], (void *) &default_DC_cfg_off, sizeof(pContext->gvxdata.DC_usr_cfg[0]));
+    memcpy((void *) & pContext->gvxdata.TS_usr_cfg[0], (void *) &default_TS_cfg_off, sizeof(pContext->gvxdata.TS_usr_cfg[0]));
+    memcpy((void *) & pContext->gvxdata.vxcfg,(void *) & default_Virtualxcfg,sizeof(pContext->gvxdata.vxcfg));
+
+    if (Virtualx_load_ini_file(pContext) < 0) {
+        ALOGE("%s: Load INI File failed, use default param", __FUNCTION__);
+        pContext->gvxdata.enable = 1;
+        memcpy((void *) & pContext->gvxdata.vxcfg,(void *) & default_Virtualxcfg,sizeof(pContext->gvxdata.vxcfg));
+
+        memcpy((void *) & pContext->gvxdata.DC_usr_cfg[0], (void *) &default_DC_cfg_off, sizeof(pContext->gvxdata.DC_usr_cfg[0]));
+        memcpy((void *) & pContext->gvxdata.DC_usr_cfg[1], (void *) &default_DC_cfg_low, sizeof(pContext->gvxdata.DC_usr_cfg[1]));
+        memcpy((void *) & pContext->gvxdata.DC_usr_cfg[2], (void *) &default_DC_cfg_high, sizeof(pContext->gvxdata.DC_usr_cfg[2]));
+
+        memcpy((void *) & pContext->gvxdata.TS_usr_cfg[0], (void *) &default_TS_cfg_on, sizeof(pContext->gvxdata.TS_usr_cfg[0]));
+        memcpy((void *) & pContext->gvxdata.TS_usr_cfg[1], (void *) &default_TS_cfg_off, sizeof(pContext->gvxdata.TS_usr_cfg[1]));
+    }
+
+    if (Virtualx_load_lib(pContext) < 0) {
+        pContext->ch_num = 2;
+        ALOGE("%s: Load Library File failed", __FUNCTION__);
+    }
+
+    pContext->itfe = &VirtualxInterface;
+    pContext->state = VIRTUALX_STATE_UNINITIALIZED;
+
+    *pHandle = (effect_handle_t)pContext;
+
+    pContext->state = VIRTUALX_STATE_INITIALIZED;
+
+    ALOGD("%s: %p", __FUNCTION__, pContext);
+    return 0;
+}
+
 int VirtualxLib_Release(effect_handle_t handle)
 {
     vxContext * pContext = (vxContext *)handle;
@@ -4266,10 +4313,11 @@ const struct effect_interface_s VirtualxInterface = {
 
 audio_effect_library_t AUDIO_EFFECT_LIBRARY_INFO_SYM = {
     .tag = AUDIO_EFFECT_LIBRARY_TAG,
-    .version = EFFECT_LIBRARY_API_VERSION,
+    .version = EFFECT_LIBRARY_API_VERSION_3_1,
     .name = "VirtualX",
     .implementor = "DTS Labs",
     .create_effect = VirtualxLib_Create,
+    .create_effect_3_1 = VirtualxLib_Create_3_1,
     .release_effect = VirtualxLib_Release,
     .get_descriptor = VirtualxLib_GetDescriptor,
 };

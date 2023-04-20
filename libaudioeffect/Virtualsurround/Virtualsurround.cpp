@@ -515,6 +515,32 @@ int VirtualsurroundLib_Create(const effect_uuid_t * uuid, int32_t sessionId __un
     return 0;
 }
 
+int VirtualsurroundLib_Create_3_1(const effect_uuid_t * uuid, int32_t sessionId __unused, int32_t ioId __unused, int32_t deviceId __unused, effect_handle_t * pHandle)
+{
+    if (pHandle == NULL || uuid == NULL) {
+        return -EINVAL;
+    }
+    if (memcmp(uuid, &VirtualsurroundDescriptor.uuid, sizeof(effect_uuid_t)) != 0) {
+        return -EINVAL;
+    }
+    VirtualsurroundContext *pContext = new VirtualsurroundContext;
+    if (!pContext) {
+        ALOGE("%s: alloc VirtualsurroundContext failed", __FUNCTION__);
+        return -EINVAL;
+    }
+    memset(pContext, 0, sizeof(VirtualsurroundContext));
+    if (Virtualsurround_load_ini_file(pContext) < 0) {
+        ALOGE("%s: Load INI File failed, use default param", __FUNCTION__);
+        pContext->gVirtualsurrounddata.tbcfg.enable = 0;
+    }
+    pContext->itfe = &VirtualsurroundInterface;
+    pContext->state = VIRTUALSURROUND_STATE_UNINITIALIZED;
+    *pHandle = (effect_handle_t)pContext;
+    pContext->state = VIRTUALSURROUND_STATE_INITIALIZED;
+    ALOGD("%s: %p", __FUNCTION__, pContext);
+    return 0;
+}
+
 int VirtualsurroundLib_Release(effect_handle_t handle)
 {
     VirtualsurroundContext * pContext = (VirtualsurroundContext *)handle;
@@ -551,10 +577,11 @@ const struct effect_interface_s VirtualsurroundInterface = {
 
 audio_effect_library_t AUDIO_EFFECT_LIBRARY_INFO_SYM = {
     .tag = AUDIO_EFFECT_LIBRARY_TAG,
-    .version = EFFECT_LIBRARY_API_VERSION,
+    .version = EFFECT_LIBRARY_API_VERSION_3_1,
     .name = "Virtualsurround",
     .implementor = "Amlogic",
     .create_effect = VirtualsurroundLib_Create,
+    .create_effect_3_1 = VirtualsurroundLib_Create_3_1,
     .release_effect = VirtualsurroundLib_Release,
     .get_descriptor = VirtualsurroundLib_GetDescriptor,
 };
