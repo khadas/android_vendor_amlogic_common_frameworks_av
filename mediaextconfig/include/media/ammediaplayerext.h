@@ -83,6 +83,10 @@ namespace android {
         MEDIA_INFO_VMX_DECODE_STATUS = 0x9100,        //report decode status
         MEDIA_INFO_VMX_CHECKPIN_STATUS = 0x9101,    //report checkpin status
         MEDIA_INFO_VMX_CA_VERSION = 0x9102,            //report vmxca client version
+        MEDIA_INFO_DRMP_READ_TIMEOUT = 0x9200,         //report read data timeout
+        MEDIA_INFO_DRMP_VIDEO_QUALITY = 0x9201,         //report video quality
+        MEDIA_INFO_DRMP_CAS_STATUS = 0x9202,            //report cas status
+
         //for iptv soft probe
         MEDIA_INFO_PLAYERID = 0x10000,
         MEDIA_INFO_RESUME   = 0x10001,
