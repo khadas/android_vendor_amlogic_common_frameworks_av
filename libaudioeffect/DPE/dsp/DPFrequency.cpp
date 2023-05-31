@@ -134,7 +134,7 @@ size_t DPFrequency::getMaxBockSize() {
     return MAX_BLOCKSIZE;
 }
 
-void DPFrequency::configure(size_t blockSize, size_t overlapSize,
+void DPFrequency::configure(size_t blockSize, size_t overlapSize __unused,
         size_t samplingRate) {
     //ALOGV("configure");
     mBlockSize = blockSize;

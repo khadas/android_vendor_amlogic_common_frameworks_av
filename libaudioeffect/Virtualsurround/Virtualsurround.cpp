@@ -145,12 +145,10 @@ exit:
     return result;
 }
 
-int Virtualsurround_load_ini_file(VirtualsurroundContext *pContext)
+int Virtualsurround_load_ini_file(VirtualsurroundContext *pContext __unused)
 {
     int result = -1;
     char ini_name[100] = {0};
-    const char *ini_value = NULL;
-    Virtualsurrounddata *data = &pContext->gVirtualsurrounddata;
     IniParser* pIniParser = NULL;
     if (Virtualsurround_get_ini_file(ini_name, sizeof(ini_name)) < 0)
         goto error;
@@ -160,13 +158,6 @@ int Virtualsurround_load_ini_file(VirtualsurroundContext *pContext)
         ALOGD("%s: %s load failed", __FUNCTION__, ini_name);
         goto error;
     }
-    /*
-    ini_value = pIniParser->GetString("Virtualsurround", "Virtualsurround_enable", "1");
-    if (ini_value == NULL)
-        goto error;
-    ALOGD("%s: enable -> %s", __FUNCTION__, ini_value);
-    data->tbcfg.enable = atoi(ini_value);
-    */
 error:
     ALOGD("%s: %s", __FUNCTION__, result == 0 ? "sucessful" : "failed");
     delete pIniParser;
@@ -269,7 +260,6 @@ int Virtualsurround_setParameter(VirtualsurroundContext *pContext, void *pParam,
     int32_t value;
     Virtualsurrounddata *data=&pContext->gVirtualsurrounddata;
     Virtualsurroundcfg *tbcfg=&data->tbcfg;
-    LVCS_ReturnStatus_en  CS_Status;
     LVCS_Params_t *CS_Params = &CS_Instance.Params;
     if (hCSInstance == LVM_NULL)
         return LVCS_NULLADDRESS;
@@ -334,7 +324,7 @@ int Virtualsurround_getParameter(VirtualsurroundContext*pContext, void *pParam, 
     return 0;
 }
 
-int Virtualsurround_release(VirtualsurroundContext *pContext) {
+int Virtualsurround_release(VirtualsurroundContext *pContext __unused) {
     int i;
     pthread_mutex_lock(&audio_vir_mutex);
     for (i = 0; i < LVM_NR_MEMORY_REGIONS; i++) {
@@ -353,7 +343,6 @@ int Virtualsurround_release(VirtualsurroundContext *pContext) {
 
 int Virtualsurround_process(effect_handle_t self, audio_buffer_t *inBuffer, audio_buffer_t *outBuffer)
 {
-    LVCS_ReturnStatus_en        CS_Status;
     VirtualsurroundContext * pContext = (VirtualsurroundContext *)self;
     if (pContext == NULL) {
         return -EINVAL;
@@ -513,30 +502,9 @@ int VirtualsurroundLib_Create(const effect_uuid_t * uuid, int32_t sessionId __un
     return 0;
 }
 
-int VirtualsurroundLib_Create_3_1(const effect_uuid_t * uuid, int32_t sessionId __unused, int32_t ioId __unused, int32_t deviceId __unused, effect_handle_t * pHandle)
+int VirtualsurroundLib_Create_3_1(const effect_uuid_t * uuid, int32_t sessionId, int32_t ioId, int32_t deviceId __unused, effect_handle_t * pHandle)
 {
-    if (pHandle == NULL || uuid == NULL) {
-        return -EINVAL;
-    }
-    if (memcmp(uuid, &VirtualsurroundDescriptor.uuid, sizeof(effect_uuid_t)) != 0) {
-        return -EINVAL;
-    }
-    VirtualsurroundContext *pContext = new VirtualsurroundContext;
-    if (!pContext) {
-        ALOGE("%s: alloc VirtualsurroundContext failed", __FUNCTION__);
-        return -EINVAL;
-    }
-    memset(pContext, 0, sizeof(VirtualsurroundContext));
-    if (Virtualsurround_load_ini_file(pContext) < 0) {
-        ALOGE("%s: Load INI File failed, use default param", __FUNCTION__);
-        pContext->gVirtualsurrounddata.tbcfg.enable = 0;
-    }
-    pContext->itfe = &VirtualsurroundInterface;
-    pContext->state = VIRTUALSURROUND_STATE_UNINITIALIZED;
-    *pHandle = (effect_handle_t)pContext;
-    pContext->state = VIRTUALSURROUND_STATE_INITIALIZED;
-    ALOGD("%s: %p", __FUNCTION__, pContext);
-    return 0;
+    return VirtualsurroundLib_Create(uuid, sessionId, ioId, pHandle);
 }
 
 int VirtualsurroundLib_Release(effect_handle_t handle)

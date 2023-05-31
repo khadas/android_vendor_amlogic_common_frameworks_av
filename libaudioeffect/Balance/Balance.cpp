@@ -580,46 +580,9 @@ int BalanceLib_Create(const effect_uuid_t *uuid, int32_t sessionId __unused, int
     return 0;
 }
 
-int BalanceLib_Create_3_1(const effect_uuid_t *uuid, int32_t sessionId __unused, int32_t ioId __unused, int32_t deviceId __unused, effect_handle_t *pHandle)
+int BalanceLib_Create_3_1(const effect_uuid_t *uuid, int32_t sessionId, int32_t ioId, int32_t deviceId __unused, effect_handle_t *pHandle)
 {
-    int i;
-
-    if (pHandle == NULL || uuid == NULL)
-        return -EINVAL;
-
-    if (memcmp(uuid, &BalanceDescriptor.uuid, sizeof(effect_uuid_t)) != 0)
-        return -EINVAL;
-
-    BalanceContext *pContext = new BalanceContext;
-    if (!pContext) {
-        ALOGE("%s: alloc BalanceContext failed", __FUNCTION__);
-        return -EINVAL;
-    }
-    memset(pContext, 0, sizeof(BalanceContext));
-    if (Balance_load_ini_file(pContext) < 0) {
-        ALOGE("%s: Load INI File failed, use default param", __FUNCTION__);
-        pContext->gBalancedata.enable = 1;
-        pContext->gBalancedata.usr_cfg.num = sizeof(default_level)/sizeof(float);
-        pContext->gBalancedata.usr_cfg.level = (float *)calloc(pContext->gBalancedata.usr_cfg.num, sizeof(float));
-        if (!pContext->gBalancedata.usr_cfg.level) {
-            ALOGE("%s: alloc failed", __FUNCTION__);
-            delete pContext;
-            return -EINVAL;
-        }
-        for (i = 0; i < pContext->gBalancedata.usr_cfg.num; i++)
-            pContext->gBalancedata.usr_cfg.level[i] = db_to_ampl(default_level[i]);
-    }
-
-    pContext->itfe = &BalanceInterface;
-    pContext->state = BALANCE_STATE_UNINITIALIZED;
-
-    *pHandle = (effect_handle_t)pContext;
-
-    pContext->state = BALANCE_STATE_INITIALIZED;
-
-    ALOGD("%s: %p", __FUNCTION__, pContext);
-
-    return 0;
+    return BalanceLib_Create(uuid, sessionId, ioId, pHandle);
 }
 
 

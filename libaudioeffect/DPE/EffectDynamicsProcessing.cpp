@@ -352,31 +352,11 @@ int DPLib_Create(const effect_uuid_t *uuid,
 }
 
 int DPLib_Create_3_1(const effect_uuid_t *uuid,
-                         int32_t sessionId __unused,
-                         int32_t ioId __unused,
+                         int32_t sessionId,
+                         int32_t ioId,
                          int32_t deviceId __unused,
                          effect_handle_t *pHandle) {
-    ALOGV("DPLib_Create_3_1()");
-
-    if (pHandle == NULL || uuid == NULL) {
-        return -EINVAL;
-    }
-
-    if (memcmp(uuid, &gDPDescriptor.uuid, sizeof(*uuid)) != 0) {
-        return -EINVAL;
-    }
-
-    DynamicsProcessingContext *pContext = new DynamicsProcessingContext;
-    *pHandle = (effect_handle_t)pContext;
-    int ret = DP_init(pContext);
-    if (ret < 0) {
-        ALOGW("DPLib_Create() init failed");
-        DPLib_Release(*pHandle);
-        return ret;
-    }
-
-    ALOGV("DPLib_Create context is %p", pContext);
-    return 0;
+    return DPLib_Create(uuid, sessionId, ioId, pHandle);
 }
 
 
