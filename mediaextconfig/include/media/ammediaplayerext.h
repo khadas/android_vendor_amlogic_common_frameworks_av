@@ -36,6 +36,7 @@ namespace android {
         MEDIA_GET_FIRST_PCR     = 205,
         MEDIA_SET_DATASOURCE    = 206,
         MEDIA_FINGERPRINT_INFO  = 207,            //report fingerprint info
+        MEDIA_EXTEND_INFO       = 208,            // report inf with extend
     };
     enum {
         MEDIA_RESUME                = 10,
@@ -98,7 +99,9 @@ namespace android {
         MEDIA_INFO_LIVEPLAYBACK_UNDERLOAD_END = 0x10007,
         MEDIA_INFO_REPORT_IPTV_ERRORS = 0x10008,
     };
-
+    enum {
+        MEDIA_EXTEND_INFO_ECM = 0x1,    //report ecm info
+    };
         enum {
             //amlogic extend error message code base
             MEDIA_ERROR_AMLOGIC_BASE = -2000,
@@ -177,11 +180,15 @@ namespace android {
         INVOKE_ID__PLAYER_SUB_SHOW               = 6003,         // add for show subtitle
         INVOKE_ID__PLAYER_SUB_HIDE               = 6004,         // add for hide subtitle
         INVOKE_ID__PLAYER_SUB_TXTCONTROL         = 6005,         // add for teletext control
-
+        INVOKE_ID__PLAYER_AUDIO_SWITCH           = 6006,
         INVOKE_ID__CONTROL_CHECKPIN              = 6100,         // add for checkpin input
         INVOKE_ID__CONTROL_CHANGEPIN             = 6101,         // add for changepin
         INVOKE_ID__CONTROL_SETDRMLEVEL           = 6102,         // add for setdrm level
         INVOKE_ID__GET_CA_VERSION                = 6103,         // add for get vmxca version
+        INVOKE_ID__GET_CA_DESCRIPTOR             = 6104,         // get ca descriptor
+        INVOKE_ID__START_FILTER_ECM              = 6105,         // start filter ecm
+        INVOKE_ID__STOP_FILTER_ECM               = 6106,         // stop filter ecm
+
         INVOKE_ID__SCTE35_COMMAND_TYPE           = 7000,    //add for splice info
         INVOKE_ID__SCTE35_SPLICE_NULL            = 7001,
         INVOKE_ID__SCTE35_SPLICE_SCHEDULE        = 7002,
