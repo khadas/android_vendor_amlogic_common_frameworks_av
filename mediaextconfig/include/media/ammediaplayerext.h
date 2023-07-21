@@ -188,6 +188,7 @@ namespace android {
         INVOKE_ID__GET_CA_DESCRIPTOR             = 6104,         // get ca descriptor
         INVOKE_ID__START_FILTER_ECM              = 6105,         // start filter ecm
         INVOKE_ID__STOP_FILTER_ECM               = 6106,         // stop filter ecm
+        INVOKE_ID__CAS_CONTROL                   = 6107,         // cas control
 
         INVOKE_ID__SCTE35_COMMAND_TYPE           = 7000,    //add for splice info
         INVOKE_ID__SCTE35_SPLICE_NULL            = 7001,
