@@ -33,6 +33,7 @@ namespace android {
 const int64_t kUnknownPTS = INT64_MIN;
 MediaVendorExt* MediaVendorExt::gImp = NULL;
 
+const char *MEDIA_MIMETYPE_VIDEO_WMV = "video/x-ms-wmv";
 const char *MEDIA_MIMETYPE_VIDEO_MSMPEG4 = "video/x-msmpeg";
 const char *MEDIA_MIMETYPE_VIDEO_SORENSON_SPARK = "video/x-sorenson-spark";
 const char *MEDIA_MIMETYPE_VIDEO_VC1 = "video/vc1";
@@ -52,14 +53,16 @@ const char *MEDIA_MIMETYPE_VIDEO_MSWMV3 = "video/x-ms-wmv";
 const char *MEDIA_MIMETYPE_VIDEO_AVS = "video/avs";
 const char *MEDIA_MIMETYPE_VIDEO_AVS2 = "video/avs2";
 const char *MEDIA_MIMETYPE_VIDEO_AVS3 = "video/avs3";
+#if ANDROID_PLATFORM_SDK_VERSION <= 31
 const char *MEDIA_MIMETYPE_AUDIO_DTS = "audio/vnd.dts";
+const char *MEDIA_MIMETYPE_AUDIO_AAC_ADIF = "audio/aac-adif";
+#endif
 const char *MEDIA_MIMETYPE_AUDIO_DTSHD = "audio/vnd.dts.hd";
 const char *MEDIA_MIMETYPE_AUDIO_DTS_EXPRESS  = "audio/vnd.dts.hd;profile=lbr";
 const char *MEDIA_MIMETYPE_AUDIO_MP1 = "audio/mp1";
 const char *MEDIA_MIMETYPE_AUDIO_MP2 = "audio/mp2";
 const char *MEDIA_MIMETYPE_AUDIO_ADPCM_IMA = "audio/adpcm-ima";
 const char *MEDIA_MIMETYPE_AUDIO_ADPCM_MS = "audio/adpcm-ms";
-const char *MEDIA_MIMETYPE_AUDIO_AAC_ADIF = "audio/aac-adif";
 const char *MEDIA_MIMETYPE_AUDIO_AAC_LATM = "audio/aac-latm";
 const char *MEDIA_MIMETYPE_AUDIO_ADTS_PROFILE = "audio/adts";
 const char *MEDIA_MIMETYPE_AUDIO_WMAPRO = "audio/wmapro";
@@ -155,7 +158,6 @@ const char *GetComponentRole(bool isEncoder, const char *mime) {
     return isEncoder ? kMimeToRole[i].encoderRole
                   : kMimeToRole[i].decoderRole;
 }
-
 
 const char*  AGetComponentRole(bool isEncoder, const char *mime) {
     ALOGI("AmAVUtils::getComponentRole isEncoder :%d mime:%s \n",isEncoder,mime);
