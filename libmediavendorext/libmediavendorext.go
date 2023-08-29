@@ -24,10 +24,8 @@ func mediaextDefaultsFactory() android.Module {
 func mediaextDefaults(ctx android.LoadHookContext) {
 	type props struct {
 		System_ext_specific *bool
-        Cflags []string
 	}
 	p := &props{}
-	p.Cflags = getCflags(ctx)
 
 	// for version bigger 30, add System_ext_specific := true
 	// before the Android version is released code name is not REL
@@ -41,10 +39,4 @@ func mediaextDefaults(ctx android.LoadHookContext) {
 
 	p.System_ext_specific = proptools.BoolPtr(true)
 	ctx.AppendProperties(p)
-}
-
-func getCflags(ctx android.BaseContext) ([]string) {
-    var cflags []string
-    cflags = append(cflags, "-DANDROID_PLATFORM_SDK_VERSION="+ctx.DeviceConfig().PlatformVndkVersion())
-    return cflags
 }

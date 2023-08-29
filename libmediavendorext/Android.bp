@@ -32,10 +32,34 @@ mediaext_defaults {
     name : "libmediavendorext-default-system_ext",
 }
 
+bootstrap_go_package {
+    name: "sdkversion",
+    pkgPath: "android/soong/sdkversion",
+    deps: [
+        "blueprint",
+        "soong",
+        "soong-android",
+        "soong-cc",
+        "soong-genrule",
+        "blueprint-bootstrap",
+        "soong-cc-config"
+    ],
+    srcs: [
+        "sdkversion.go",
+    ],
+    pluginFor: ["soong_build"],
+}
+
+sdkversion_defaults {
+    name: "sdkversion_defaults",
+}
+
 cc_library_shared  {
     name: "libmediavendorext",
 
-    defaults: ["libmediavendorext-default-system_ext"],
+    defaults: [
+         "libmediavendorext-default-system_ext",
+         "sdkversion_defaults"],
     srcs: [
          "MediaVendorExt.cpp",
     ],
@@ -85,6 +109,7 @@ cc_library_shared  {
 
 cc_library_static {
     name: "libmediavendor_default",
+    defaults: ["sdkversion_defaults"],
     vendor_available: true,
     srcs: [
          "MediaVendorExt.cpp",
