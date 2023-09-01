@@ -12,5 +12,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+
+ifeq ($(shell test $(PLATFORM_SDK_VERSION) -le 33 && echo OK),OK)
 LOCAL_CFLAGS += -DANDROID_PLATFORM_SDK_VERSION=$(PLATFORM_SDK_VERSION)
 include $(call all-subdir-makefiles)
+endif
