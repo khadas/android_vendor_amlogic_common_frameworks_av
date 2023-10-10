@@ -102,16 +102,19 @@ namespace android {
     enum {
         MEDIA_EXTEND_INFO_ECM = 0x1,    //report ecm info
     };
-        enum {
-            //amlogic extend error message code base
-            MEDIA_ERROR_AMLOGIC_BASE = -2000,
+    enum {
+        //amlogic extend error message code base
+        MEDIA_ERROR_AMLOGIC_BASE = -2000,
 
-            //read network data timeout.
-            MEDIA_ERROR_AMLOGIC_NETWORK_READ_TIMEOUT = MEDIA_ERROR_AMLOGIC_BASE + 1,
+        //read network data timeout.
+        MEDIA_ERROR_AMLOGIC_NETWORK_READ_TIMEOUT = MEDIA_ERROR_AMLOGIC_BASE + 1,
 
-            //network connected again.
-            MEDIA_ERROR_AMLOGIC_NETWORK_READ_AGAIN = MEDIA_ERROR_AMLOGIC_BASE + 2,
-        };
+        //network connected again.
+        MEDIA_ERROR_AMLOGIC_NETWORK_READ_AGAIN = MEDIA_ERROR_AMLOGIC_BASE + 2,
+
+        //invalid sync byte error
+        MEDIA_ERROR_AMLOGIC_NETWORK_INVALID_SYNCBYTE = MEDIA_ERROR_AMLOGIC_BASE + 3,
+    };
 
     enum {
 
