@@ -19,6 +19,7 @@
  */
 #define LOG_TAG "Virtualsurround_Effect"
 //#define LOG_NDEBUG 0
+#define BUILD_FLOAT 1
 
 #include <cutils/log.h>
 #include <utils/Log.h>
@@ -211,7 +212,7 @@ int Virtualsurround_init(VirtualsurroundContext *pContext) {
 
     pContext->config.inputCfg.accessMode = EFFECT_BUFFER_ACCESS_READ;
     pContext->config.inputCfg.channels = AUDIO_CHANNEL_OUT_STEREO;
-    pContext->config.inputCfg.format = AUDIO_FORMAT_PCM_16_BIT;
+    pContext->config.inputCfg.format = AUDIO_FORMAT_PCM_32_BIT;
     pContext->config.inputCfg.samplingRate = 48000;
     pContext->config.inputCfg.bufferProvider.getBuffer = NULL;
     pContext->config.inputCfg.bufferProvider.releaseBuffer = NULL;
@@ -219,7 +220,7 @@ int Virtualsurround_init(VirtualsurroundContext *pContext) {
     pContext->config.inputCfg.mask = EFFECT_CONFIG_ALL;
     pContext->config.outputCfg.accessMode = EFFECT_BUFFER_ACCESS_ACCUMULATE;
     pContext->config.outputCfg.channels = AUDIO_CHANNEL_OUT_STEREO;
-    pContext->config.outputCfg.format = AUDIO_FORMAT_PCM_16_BIT;
+    pContext->config.outputCfg.format = AUDIO_FORMAT_PCM_32_BIT;
     pContext->config.outputCfg.samplingRate = 48000;
     pContext->config.outputCfg.bufferProvider.getBuffer = NULL;
     pContext->config.outputCfg.bufferProvider.releaseBuffer = NULL;
@@ -246,9 +247,9 @@ int Virtualsurround_configure(VirtualsurroundContext *pContext, effect_config_t 
     if (pConfig->outputCfg.accessMode != EFFECT_BUFFER_ACCESS_WRITE &&
             pConfig->outputCfg.accessMode != EFFECT_BUFFER_ACCESS_ACCUMULATE)
         return -EINVAL;
-    if (pConfig->inputCfg.format != AUDIO_FORMAT_PCM_16_BIT) {
+    if (pConfig->inputCfg.format != AUDIO_FORMAT_PCM_32_BIT) {
         ALOGW("%s: format in = 0x%x format out = 0x%x", __FUNCTION__, pConfig->inputCfg.format, pConfig->outputCfg.format);
-        pConfig->inputCfg.format = pConfig->outputCfg.format = AUDIO_FORMAT_PCM_16_BIT;
+        pConfig->inputCfg.format = pConfig->outputCfg.format = AUDIO_FORMAT_PCM_32_BIT;
     }
     memcpy(&pContext->config, pConfig, sizeof(effect_config_t));
     return 0;
@@ -355,8 +356,8 @@ int Virtualsurround_process(effect_handle_t self, audio_buffer_t *inBuffer, audi
         return -EINVAL;
     }
 
-    int16_t *in  = (int16_t *)inBuffer->raw;
-    int16_t *out = (int16_t *)outBuffer->raw;
+    int32_t *in  = (int32_t *)inBuffer->raw;
+    int32_t *out = (int32_t *)outBuffer->raw;
     Virtualsurrounddata *data = &pContext->gVirtualsurrounddata;
     if (!data->tbcfg.enable) {
         for (size_t i = 0; i < inBuffer->frameCount; i++) {
@@ -366,9 +367,21 @@ int Virtualsurround_process(effect_handle_t self, audio_buffer_t *inBuffer, audi
     } else {
         if (hCSInstance == LVM_NULL)
             return LVCS_NULLADDRESS;
+
+//TODO: currently, LVCS not support float input process
+#if 0
         pthread_mutex_lock(&audio_vir_mutex);
         LVCS_Process(hCSInstance, in, out, inBuffer->frameCount);
         pthread_mutex_unlock(&audio_vir_mutex);
+
+#else
+        if (in != out) {
+            for (size_t i = 0; i < inBuffer->frameCount; i++) {
+                *out++ = *in++;
+                *out++ = *in++;
+            }
+        }
+#endif
 
     }
     return 0;
