@@ -29,7 +29,6 @@
 namespace android {
 
 extern const int64_t kUnknownPTS;
-
 /*
  * Common delegate to the classes in libstagefright
  */
@@ -64,6 +63,11 @@ struct MediaVendorExt {
 
     virtual status_t  convertMessageToMetaData(
             const sp<AMessage> &, sp<MetaData> &);
+
+#if ANDROID_PLATFORM_SDK_VERSION >= 34
+    virtual status_t convertAMediaFormatToMetaData(
+        const AMediaFormat *, MetaDataBase &);
+#endif
 
     static MediaVendorExt* imp();
 

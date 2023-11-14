@@ -352,6 +352,12 @@ status_t MediaVendorExt::convertMessageToMetaData(
     return OK;
 }
 
+#if ANDROID_PLATFORM_SDK_VERSION >= 34
+status_t MediaVendorExt::convertAMediaFormatToMetaData(
+        const AMediaFormat *, MetaDataBase &) {
+    return OK;
+}
+#endif
 
 
 void* gMediaVendorExtPlugin = NULL;
