@@ -1,9 +1,6 @@
-
 package libmediavendorext
 
 import (
-	"strconv"
-
 	"android/soong/android"
 	"android/soong/cc"
 
@@ -26,16 +23,6 @@ func mediaextDefaults(ctx android.LoadHookContext) {
 		System_ext_specific *bool
 	}
 	p := &props{}
-
-	// for version bigger 30, add System_ext_specific := true
-	// before the Android version is released code name is not REL
-	// and PLATFORM_VNDK_VERSION is code name
-	if ctx.Config().PlatformSdkCodename() == "REL" {
-		ver, _ := strconv.Atoi(ctx.DeviceConfig().PlatformVndkVersion())
-		if ver < 30 {
-			return
-		}
-	}
 
 	p.System_ext_specific = proptools.BoolPtr(true)
 	ctx.AppendProperties(p)
