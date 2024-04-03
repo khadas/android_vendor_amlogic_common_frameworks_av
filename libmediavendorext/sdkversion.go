@@ -26,6 +26,6 @@ func sdkversionDefaults(ctx android.LoadHookContext) {
 
 func getCflags(ctx android.BaseContext) ([]string) {
     var cflags []string
-    cflags = append(cflags, "-DANDROID_PLATFORM_SDK_VERSION="+ctx.DeviceConfig().PlatformVndkVersion())
+    cflags = append(cflags, "-DANDROID_PLATFORM_SDK_VERSION="+ctx.Config().PlatformSdkVersion().String())
     return cflags
 }
