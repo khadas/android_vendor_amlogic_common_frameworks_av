@@ -139,10 +139,10 @@ const char *GetComponentRole(bool isEncoder, const char *mime) {
             "image_decoder.heic", "image_encoder.heic" },
         { MEDIA_MIMETYPE_IMAGE_AVIF,
             "image_decoder.avif", "image_encoder.avif" },
-#if ANDROID_PLATFORM_SDK_VERSION < 34
+//#if ANDROID_PLATFORM_SDK_VERSION < 34
         { MEDIA_MIMETYPE_VIDEO_DOLBY_VISION,
             "video_decoder.dolby-vision", "video_decoder.dolby-vision" },
-#endif
+//#endif
 
     };
 
