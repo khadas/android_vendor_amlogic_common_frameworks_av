@@ -26,7 +26,7 @@
 namespace android {
 
     AmSharedLibrary::AmSharedLibrary(const String8 &path) {
-        mLibHandle = dlopen(path.string(), RTLD_NOW);
+        mLibHandle = dlopen(path.c_str(), RTLD_NOW);
     }
 
     AmSharedLibrary::~AmSharedLibrary() {
