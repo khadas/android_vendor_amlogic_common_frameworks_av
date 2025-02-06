@@ -109,7 +109,6 @@ cc_library_static {
 
     apex_available: [
         "//apex_available:platform",
-        "com.amlogic.mediaextractor",
     ],
 
     include_dirs: [
