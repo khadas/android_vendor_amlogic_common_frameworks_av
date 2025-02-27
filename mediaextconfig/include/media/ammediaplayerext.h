@@ -114,6 +114,9 @@ namespace android {
 
         //invalid sync byte error
         MEDIA_ERROR_AMLOGIC_NETWORK_INVALID_SYNCBYTE = MEDIA_ERROR_AMLOGIC_BASE + 3,
+
+        //invalid data error
+        MEDIA_ERROR_AMLOGIC_NETWORK_INVALID_DATA = MEDIA_ERROR_AMLOGIC_BASE + 4,
     };
 
     enum {
