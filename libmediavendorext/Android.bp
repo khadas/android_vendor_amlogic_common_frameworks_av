@@ -109,6 +109,7 @@ cc_library_static {
 
     apex_available: [
         "//apex_available:platform",
+        "com.amlogic.mediaextractor",
     ],
 
     include_dirs: [
@@ -119,6 +120,8 @@ cc_library_static {
         "frameworks/av/include",
         "frameworks/av/media/libaudioclient/include",
         "hardware/amlogic/media/ammediaext",
+        "frameworks/av/media/libaudiofoundation/include",
+        "frameworks/av/media/libmediahelper/include",
     ],
     shared_libs: [
          "libhidlbase",
