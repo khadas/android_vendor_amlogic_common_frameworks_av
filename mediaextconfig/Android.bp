@@ -60,7 +60,7 @@ cc_library_static {
         "libutils",
         "liblog",
     ],
-
+    required: ["libamgralloc_ext"],
     header_libs: [
         "libstagefright_foundation_headers",
         "libstagefright_headers",
