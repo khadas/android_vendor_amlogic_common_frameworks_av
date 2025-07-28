@@ -54,8 +54,7 @@ bool  LoadAndInitAmlogicMediaFactory(void)
 
 
     } else {
-        ALOGE("load libmedia_amlogic.so for amlogicmedia failed:%s", gLibAmlMedia->lastError());
-        gLibAmlMedia.clear();
+        ALOGE("load libmedia_amlogic.so for amlogicmedia failed");
     }
 
 
@@ -81,8 +80,7 @@ bool  LoadAndInitAmlogicMediaFactory(void)
 
 
     } else {
-        ALOGE("load AmlogicNuPlayerFactory.so for amlogicmedia failed:%s", gLibAmNuPlayer->lastError());
-        gLibAmNuPlayer.clear();
+        ALOGE("load AmlogicNuPlayerFactory.so for amlogicmedia failed");
     }
 ////////////////////////////gLibDrmPlayer
     String8 name_drmplayer("libDrmPlayer.so");
@@ -106,8 +104,7 @@ bool  LoadAndInitAmlogicMediaFactory(void)
 
 
     } else {
-        ALOGE("load libDrmPlayer.so for amlogicmedia failed:%s", gLibDrmPlayer->lastError());
-        gLibDrmPlayer.clear();
+        ALOGE("load libDrmPlayer.so for amlogicmedia failed");
     }
 
 ////////////////////////////gLibCTCMediaPlayer
@@ -130,8 +127,7 @@ bool  LoadAndInitAmlogicMediaFactory(void)
             gLibCTCMediaPlayer.clear();
         }
     } else {
-        ALOGE("load libCTC_MediaProcessor.so for CTCMediaPlayer failed! %s", gLibCTCMediaPlayer->lastError());
-        gLibCTCMediaPlayer.clear();
+        ALOGE("load libCTC_MediaProcessor.so for CTCMediaPlayer failed!");
     }
 
 
@@ -157,8 +153,7 @@ bool  LoadAndInitAmlogicMediaFactory(void)
 
 
     } else {
-        ALOGE("load libAmIptvMedia.so for amlogicmedia failed:%s", gLibAmMediaPlayer->lastError());
-        gLibAmMediaPlayer.clear();
+        ALOGE("load libAmIptvMedia.so for amlogicmedia failed");
     }
 
     return true;
