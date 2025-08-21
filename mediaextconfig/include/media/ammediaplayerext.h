@@ -208,6 +208,10 @@ namespace android {
         INVOKE_ID__SCTE35_SPLICE_SPLICE_PRIVATE_COMMAND   = 7006,
 
         INVOKE_ID_GET_AM_EXTERNAL_INFO = 8001,
+
+        /* 1. INVOKE_ID_GET_AMTS_SYNC_INFO for AMTS invoke get amnuplayer av sync status
+        */
+        INVOKE_ID_GET_AMTS_SYNC_INFO   = 8002,
     };
     enum {
         // 3xx
