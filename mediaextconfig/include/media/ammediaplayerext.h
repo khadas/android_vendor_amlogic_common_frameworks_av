@@ -190,6 +190,8 @@ namespace android {
         INVOKE_ID__PLAYER_SUB_HIDE               = 6004,         // add for hide subtitle
         INVOKE_ID__PLAYER_SUB_TXTCONTROL         = 6005,         // add for teletext control
         INVOKE_ID__PLAYER_AUDIO_SWITCH           = 6006,
+        INVOKE_ID__PLAYER_START_AV_DECODING      = 6020,
+        INVOKE_ID__PLAYER_STOP_AV_DECODING       = 6021,
         INVOKE_ID__CONTROL_CHECKPIN              = 6100,         // add for checkpin input
         INVOKE_ID__CONTROL_CHANGEPIN             = 6101,         // add for changepin
         INVOKE_ID__CONTROL_SETDRMLEVEL           = 6102,         // add for setdrm level
