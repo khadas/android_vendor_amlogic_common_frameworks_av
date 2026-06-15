@@ -46,12 +46,50 @@ sdkversion_defaults {
     name: "sdkversion_defaults",
 }
 
-cc_library_shared  {
+soong_config_module_type {
+    name: "amlogic_cc_defaults",
+    module_type: "cc_defaults",
+    config_namespace: "amlogic_vendorconfig",
+    variables: [
+        "board_compile_version",
+    ],
+    properties: [
+        "defaults",
+        "srcs",
+        "cflags",
+        "header_libs",
+    ],
+}
+
+soong_config_string_variable {
+    name: "board_compile_version",
+    values: [
+        "aosp",
+        "atv",
+    ],
+}
+
+amlogic_cc_defaults {
+    name: "mediavendor_aosp",
+    soong_config_variables: {
+        board_compile_version: {
+            aosp: {
+                header_libs: [
+                    "libgui_headers",
+                    "libmedia_headers",
+                ],
+            },
+        },
+    },
+}
+
+cc_library_shared {
     name: "libmediavendorext",
 
     defaults: [
          "libmediavendorext-default-system_ext",
-         "sdkversion_defaults"],
+         "sdkversion_defaults",
+         "mediavendor_aosp"],
     srcs: [
          "MediaVendorExt.cpp",
     ],
@@ -75,7 +113,6 @@ cc_library_shared  {
     ],
 
     header_libs: [
-        "libmedia_headers",
         "media_plugin_headers",
         "libstagefright_headers",
         "media_ndk_headers",
@@ -101,7 +138,8 @@ cc_library_shared  {
 
 cc_library_static {
     name: "libmediavendor_default",
-    defaults: ["sdkversion_defaults"],
+    defaults: ["sdkversion_defaults",
+              "mediavendor_aosp"],
     vendor_available: true,
     srcs: [
          "MediaVendorExt.cpp",
